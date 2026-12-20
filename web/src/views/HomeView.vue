@@ -104,7 +104,7 @@ interface HeroSlide {
 const heroSlides: HeroSlide[] = [
   {
     id: 'namtso',
-    image: 'https://img.heiseven.top/file/background/xHYXSNQd.jpg',
+    image: 'https://img.heiseven.top/file/background/Bi3WiwIP.jpg',
     alt: '纳木错雪山与深蓝湖面',
     location: '纳木错 · 雪山湖',
     pos: 'center 50%',
@@ -729,9 +729,21 @@ const steps = [
 .home-hero {
   position: relative;
   color: #fff;
-  padding: 64px 0 58px;
+  /* 限宽圆角卡片：避免全宽大屏把轮播图横向拉满放大 */
+  width: min(1440px, calc(100% - 40px));
+  margin: 18px auto 0;
+  border-radius: 28px;
+  padding: 56px 0 48px;
   overflow: hidden;
   background: #0f2540;
+}
+@media (max-width: 720px) {
+  .home-hero {
+    width: calc(100% - 24px);
+    margin-top: 12px;
+    border-radius: 20px;
+    padding: 40px 0 36px;
+  }
 }
 .home-hero__bg {
   position: absolute;
@@ -746,7 +758,7 @@ const steps = [
   object-fit: cover;
   display: block;
   opacity: 0;
-  transform: scale(1.04);
+  transform: scale(1.015);
   filter: brightness(1.06) saturate(1.06);
   transition: opacity 1.05s ease, transform 6.5s ease-out;
   will-change: opacity, transform;
