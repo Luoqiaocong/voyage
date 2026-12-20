@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/AppNavbar.vue'
 import BackToTop from '@/components/BackToTop.vue'
+import SharePanel from '@/components/SharePanel.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { deleteItinerary, listItineraries, type ItineraryDetail } from '@/api/itinerary'
 import { useUiStore } from '@/stores/ui'
@@ -10,8 +11,19 @@ import { formatDateTime } from '@/utils/datetime'
 import { PAGE_COPY } from '@/constants/copy'
 import { preferenceTone } from '@/utils/preferenceTone'
 import { parseTransport } from '@/utils/transportParse'
+import { resolveCityCover } from '@/utils/cityCover'
 
 const PAGE_SIZE = 12
+
+type TripStatus = 'upcoming' | 'planning' | 'done'
+type FilterKey = 'all' | TripStatus
+type SortKey = 'updated' | 'budget-asc' | 'budget-desc' | 'days-desc'
+
+const STATUS_META: Record<TripStatus, { label: string; cls: string }> = {
+  upcoming: { label: '即将出发', cls: 'st--upcoming' },
+  planning: { label: '规划中', cls: 'st--planning' },
+  done: { label: '已完成', cls: 'st--done' }
+}
 
 const router = useRouter()
 const ui = useUiStore()
@@ -21,7 +33,11 @@ const page = ref(1)
 const total = ref(0)
 const keyword = ref('')
 const query = ref('')
+const activeFilter = ref<FilterKey>('all')
+const sortBy = ref<SortKey>('updated')
 const deletingId = ref<number | null>(null)
+const openMenuId = ref<number | null>(null)
+const shareTarget = ref<ItineraryDetail | null>(null)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const hasPrev = computed(() => page.value > 1)
@@ -29,17 +45,99 @@ const hasNext = computed(() => page.value < totalPages.value)
 const isEmpty = computed(() => !loading.value && items.value.length === 0 && !query.value)
 const isNoMatch = computed(() => !loading.value && items.value.length === 0 && !!query.value)
 
-const cards = computed(() =>
-  items.value.map((it) => ({
-    it,
-    transport: parseTransport(it.plan.transport),
-    prefs: (it.plan.preferences ?? []).slice(0, 4),
-    extraPrefs: Math.max((it.plan.preferences ?? []).length - 4, 0)
-  }))
+function parseIsoDay(raw?: string | null): Date | null {
+  if (!raw) return null
+  const m = raw.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)
+  if (!m) return null
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+function deriveStatus(it: ItineraryDetail): TripStatus {
+  const firstDate = parseIsoDay(it.plan.daily_plans?.[0]?.date)
+  if (!firstDate) return 'planning'
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const days = Math.max(1, it.plan.days || it.plan.daily_plans?.length || 1)
+  const endDate = new Date(firstDate)
+  endDate.setDate(endDate.getDate() + days - 1)
+  if (endDate < today) return 'done'
+  const diffDays = (firstDate.getTime() - today.getTime()) / 86400000
+  if (diffDays <= 30) return 'upcoming'
+  return 'planning'
+}
+
+const enrichedCards = computed(() =>
+  items.value.map((it) => {
+    const transport = parseTransport(it.plan.transport)
+    const status = deriveStatus(it)
+    const firstDate = it.plan.daily_plans?.[0]?.date?.trim() || ''
+    const firstTheme = it.plan.daily_plans?.[0]?.theme?.trim() || ''
+    const activityCount = (it.plan.daily_plans ?? []).reduce(
+      (sum, d) => sum + (d.activities?.length ?? 0),
+      0
+    )
+    return {
+      it,
+      status,
+      statusMeta: STATUS_META[status],
+      cover: resolveCityCover(it.plan.destination, firstTheme),
+      transport,
+      startDate: firstDate,
+      firstTheme,
+      activityCount,
+      prefs: (it.plan.preferences ?? []).slice(0, 3),
+      extraPrefs: Math.max((it.plan.preferences ?? []).length - 3, 0)
+    }
+  })
 )
 
+const statusCounts = computed(() => {
+  const c = { all: enrichedCards.value.length, upcoming: 0, planning: 0, done: 0 }
+  for (const item of enrichedCards.value) c[item.status] += 1
+  return c
+})
+
+const visibleCards = computed(() => {
+  const base =
+    activeFilter.value === 'all'
+      ? enrichedCards.value
+      : enrichedCards.value.filter((c) => c.status === activeFilter.value)
+
+  const list = [...base]
+  if (sortBy.value === 'budget-asc') {
+    list.sort((a, b) => (a.it.plan.budget ?? Number.MAX_SAFE_INTEGER) - (b.it.plan.budget ?? Number.MAX_SAFE_INTEGER))
+  } else if (sortBy.value === 'budget-desc') {
+    list.sort((a, b) => (b.it.plan.budget ?? -1) - (a.it.plan.budget ?? -1))
+  } else if (sortBy.value === 'days-desc') {
+    list.sort((a, b) => (b.it.plan.days ?? 0) - (a.it.plan.days ?? 0))
+  }
+  return list
+})
+
+const filterTabs: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'upcoming', label: '即将出发' },
+  { key: 'planning', label: '规划中' },
+  { key: 'done', label: '已完成' }
+]
+
 function go(id: number) {
+  openMenuId.value = null
   router.push(`/itineraries/${id}`)
+}
+
+function toggleCardMenu(id: number) {
+  openMenuId.value = openMenuId.value === id ? null : id
+}
+
+function openShareModal(it: ItineraryDetail) {
+  openMenuId.value = null
+  shareTarget.value = it
+}
+
+function closeShareModal() {
+  shareTarget.value = null
 }
 
 async function load() {
@@ -72,8 +170,8 @@ function gotoPage(next: number) {
   void load()
 }
 
-async function removeCard(it: ItineraryDetail, e: Event) {
-  e.stopPropagation()
+async function removeCard(it: ItineraryDetail) {
+  openMenuId.value = null
   const dest = it.plan.destination || '未命名'
   const sure = await ui.confirm(`确定删除「${dest}」的行程吗？`)
   if (!sure) return
@@ -90,6 +188,20 @@ async function removeCard(it: ItineraryDetail, e: Event) {
   }
 }
 
+function onDocPointerDown(e: PointerEvent) {
+  if (openMenuId.value === null) return
+  const target = e.target as HTMLElement | null
+  if (target?.closest('.trip__menu-wrap')) return
+  openMenuId.value = null
+}
+
+function onDocKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (openMenuId.value !== null) openMenuId.value = null
+    if (shareTarget.value) shareTarget.value = null
+  }
+}
+
 let searchTimer: number | null = null
 watch(keyword, () => {
   if (searchTimer) window.clearTimeout(searchTimer)
@@ -101,16 +213,20 @@ watch(keyword, () => {
   }, 320)
 })
 
-// 离开页面时取消挂起的防抖请求：否则 320ms 内的跳转会让已销毁组件
-// 仍然发起/处理一次列表请求（既是资源浪费也可能在卸载后写状态）
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocPointerDown)
+  document.addEventListener('keydown', onDocKeydown)
+  void load()
+})
+
 onUnmounted(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  document.removeEventListener('keydown', onDocKeydown)
   if (searchTimer) {
     window.clearTimeout(searchTimer)
     searchTimer = null
   }
 })
-
-onMounted(load)
 </script>
 
 <template>
@@ -120,28 +236,54 @@ onMounted(load)
       <div class="container page">
         <div class="page-head">
           <div>
-            <p class="eyebrow">My Routes</p>
+            <p class="eyebrow">MY ROUTES</p>
             <h1 class="page-title">我的行程</h1>
-            <p class="section-sub">AI 从对话里替你整理出的结构化出行方案</p>
+            <p class="section-sub">AI 从对话里整理好的出行方案，支持随时调整与一键分享</p>
           </div>
-          <RouterLink to="/chat" class="btn btn-primary it-head-cta">
-            <TravelIcon name="plane" :size="17" />
-            去规划新的旅程
-          </RouterLink>
+          <span v-if="total > 0" class="it-count tabular-nums">共 {{ total }} 份行程</span>
         </div>
 
-        <form class="it-search" @submit.prevent="applySearch">
-          <input
-            v-model="keyword"
-            class="input it-search__input"
-            type="search"
-            placeholder="搜索目的地或交通"
-            aria-label="搜索行程"
-          />
-          <button class="btn btn-ghost" type="submit">搜索</button>
-        </form>
+        <!-- 搜索 + 状态筛选 + 排序工具栏 -->
+        <div class="it-controls">
+          <form class="it-search" @submit.prevent="applySearch">
+            <span class="it-search__ico" aria-hidden="true">
+              <TravelIcon name="search" :size="16" />
+            </span>
+            <input
+              v-model="keyword"
+              class="it-search__input"
+              type="search"
+              placeholder="搜索目的地、车次或关键词…"
+              aria-label="搜索行程"
+            />
+            <button v-if="keyword" class="it-search__clear" type="button" aria-label="清空搜索词" @click="keyword = ''; applySearch()">
+              ✕
+            </button>
+          </form>
 
-        <!-- 加载态：旅行语气 -->
+          <div class="it-filters" role="group" aria-label="按行程状态筛选">
+            <button
+              v-for="tab in filterTabs"
+              :key="tab.key"
+              type="button"
+              class="it-filter"
+              :class="{ 'is-active': activeFilter === tab.key }"
+              @click="activeFilter = tab.key"
+            >
+              <span>{{ tab.label }}</span>
+              <span class="it-filter__num tabular-nums">{{ statusCounts[tab.key] }}</span>
+            </button>
+          </div>
+
+          <select v-model="sortBy" class="it-sort" aria-label="排序方式">
+            <option value="updated">按最近更新</option>
+            <option value="budget-asc">预算从低到高</option>
+            <option value="budget-desc">预算从高到低</option>
+            <option value="days-desc">天数从多到少</option>
+          </select>
+        </div>
+
+        <!-- 加载态 -->
         <div v-if="loading" class="empty">
           <span class="loader-route" aria-hidden="true">
             <svg viewBox="0 0 120 24" fill="none">
@@ -165,7 +307,7 @@ onMounted(load)
           </button>
         </div>
 
-        <!-- 空状态：邀请再次出发 -->
+        <!-- 空状态 -->
         <div v-else-if="isEmpty" class="card empty empty--rich">
           <span class="empty__art" aria-hidden="true">
             <svg viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -177,143 +319,150 @@ onMounted(load)
           </span>
           <h3>{{ PAGE_COPY.itinerariesEmptyTitle }}</h3>
           <p>{{ PAGE_COPY.itinerariesEmptyDesc }}</p>
-          <RouterLink to="/chat" class="btn btn-primary btn-gap">
+          <RouterLink to="/chat" class="btn btn-cta btn-gap">
             <TravelIcon name="compass" :size="17" />
             {{ PAGE_COPY.itinerariesEmptyCta }}
           </RouterLink>
         </div>
 
-        <div v-else class="it-grid">
+        <!-- 筛选无结果 -->
+        <div v-else-if="!visibleCards.length" class="card empty empty--rich">
+          <h3>该状态下暂无行程</h3>
+          <p>切换上方状态标签，或重新开始一段新的规划。</p>
+          <button class="btn btn-ghost btn-gap" type="button" @click="activeFilter = 'all'">
+            查看全部行程
+          </button>
+        </div>
+
+        <!-- 3 列实景卡片网格 -->
+        <div v-else class="trip-grid">
           <article
-            v-for="c in cards"
+            v-for="c in visibleCards"
             :key="c.it.id"
-            class="card it-card"
+            class="trip"
             tabindex="0"
             @click="go(c.it.id)"
             @keydown.enter="go(c.it.id)"
           >
-            <!-- ── 头部：目的地为视觉主体，天数与预算退居右侧 ── -->
-            <header class="it-card__head">
-              <div class="it-card__where">
-                <h3 class="it-card__dest">{{ c.it.plan.destination }}</h3>
-                <p class="it-card__sub">
-                  <span class="it-card__days">{{ c.it.plan.days }} 天</span>
-                  <template v-if="c.it.plan.budget != null">
-                    <span class="it-card__dot" aria-hidden="true">·</span>
-                    <span class="it-card__budget">预算 ¥{{ c.it.plan.budget }}</span>
-                  </template>
-                </p>
+            <div class="trip__cover">
+              <img
+                v-if="c.cover.image"
+                :src="c.cover.image"
+                :alt="c.cover.alt"
+                loading="lazy"
+              />
+              <div
+                v-else
+                class="trip__cover-fallback"
+                :style="{ background: c.cover.gradient }"
+              >
+                <span class="trip__cover-sub">{{ c.cover.sublabel }}</span>
+                <span class="trip__cover-city">{{ c.cover.label }}</span>
               </div>
-              <span class="it-card__stamp" aria-hidden="true">
-                <TravelIcon name="compass" :size="18" />
+
+              <span class="trip__status" :class="c.statusMeta.cls">
+                <i class="trip__status-dot" aria-hidden="true"></i>
+                {{ c.statusMeta.label }}
               </span>
-            </header>
 
-            <!--
-              ── 车票信息块 ──
-              只渲染解析出来的字段；解析不到就整块不出现，
-              不留空占位（transport 是自由文本，字段完整度无法保证）。
-            -->
-            <section
-              v-if="c.transport.primary"
-              class="ticket"
-              :aria-label="`交通：${c.transport.raw}`"
-            >
-              <div class="ticket__route">
-                <span v-if="c.transport.primary.from" class="ticket__station">
-                  {{ c.transport.primary.from }}
-                </span>
-                <TravelIcon name="arrow-right" :size="13" class="ticket__arrow" />
-                <span v-if="c.transport.primary.to" class="ticket__station">
-                  {{ c.transport.primary.to }}
-                </span>
-                <!-- 车次是这块的「编号」，用等宽字突出 -->
-                <span v-if="c.transport.primary.trainNo" class="ticket__no">
-                  {{ c.transport.primary.trainNo }}
-                </span>
-                <span
-                  v-if="c.transport.primary.recommended"
-                  class="ticket__rec"
-                >推荐</span>
-              </div>
-
-              <div class="ticket__facts">
-                <span
-                  v-if="c.transport.primary.depart"
-                  class="ticket__time"
-                >{{ c.transport.primary.depart }} – {{ c.transport.primary.arrive }}</span>
-                <span v-if="c.transport.primary.seat" class="ticket__seat">
-                  {{ c.transport.primary.seat }}
-                </span>
-                <span v-if="c.transport.primary.price" class="ticket__price">
-                  {{ c.transport.primary.price }}
-                </span>
-              </div>
-
-              <!-- 备选车次：整体弱化（更小、更淡），只保留车次与时刻 -->
-              <ul v-if="c.transport.alternatives.length" class="ticket__alts">
-                <li
-                  v-for="(alt, ai) in c.transport.alternatives"
-                  :key="ai"
-                  class="ticket__alt"
+              <!-- 右上角更多操作菜单 -->
+              <div class="trip__menu-wrap" @click.stop>
+                <button
+                  type="button"
+                  class="trip__more"
+                  :aria-expanded="openMenuId === c.it.id"
+                  aria-haspopup="menu"
+                  :aria-label="`${c.it.plan.destination} 更多操作`"
+                  @click="toggleCardMenu(c.it.id)"
                 >
-                  <span class="ticket__alt-label">备选</span>
-                  <span v-if="alt.trainNo" class="ticket__alt-no">{{ alt.trainNo }}</span>
-                  <span v-if="alt.depart" class="ticket__alt-time">
-                    {{ alt.depart }}–{{ alt.arrive }}
-                  </span>
-                  <span v-if="alt.to" class="ticket__alt-to">{{ alt.to }}</span>
-                  <span v-if="alt.price" class="ticket__alt-price">{{ alt.price }}</span>
-                </li>
-              </ul>
-            </section>
+                  ···
+                </button>
+                <div v-if="openMenuId === c.it.id" class="trip__menu" role="menu">
+                  <button
+                    type="button"
+                    class="trip__menu-item"
+                    role="menuitem"
+                    @click="openShareModal(c.it)"
+                  >
+                    <TravelIcon name="spark" :size="14" />
+                    分享行程
+                  </button>
+                  <button
+                    type="button"
+                    class="trip__menu-item trip__menu-item--danger"
+                    role="menuitem"
+                    :disabled="deletingId === c.it.id"
+                    @click="removeCard(c.it)"
+                  >
+                    <TravelIcon name="edit" :size="14" />
+                    {{ deletingId === c.it.id ? '删除中…' : '删除行程' }}
+                  </button>
+                </div>
+              </div>
 
-            <!-- 认不出结构时的兜底：原样展示文本，不丢信息 -->
-            <p v-else-if="c.transport.raw" class="ticket ticket--plain">
-              <TravelIcon name="train" :size="14" />
-              {{ c.transport.raw }}
-            </p>
-
-            <!-- ── 主题标签：按语义着色 ── -->
-            <div v-if="c.prefs.length" class="it-card__prefs">
-              <span
-                v-for="p in c.prefs"
-                :key="p"
-                class="ptag"
-                :class="`ptag--${preferenceTone(p)}`"
-              >{{ p }}</span>
-              <span v-if="c.extraPrefs" class="ptag ptag--plain">+{{ c.extraPrefs }}</span>
+              <span class="trip__days tabular-nums">{{ c.it.plan.days }} 天</span>
             </div>
 
-            <footer class="it-card__foot">
-              <span class="it-card__date">
-                <TravelIcon name="clock" :size="13" />
-                {{ formatDateTime(c.it.updated_at) }}
-              </span>
-              <div class="it-card__foot-ops">
-                <button
-                  class="it-card__del"
-                  type="button"
-                  :disabled="deletingId === c.it.id"
-                  :aria-label="`删除 ${c.it.plan.destination}`"
-                  @click="removeCard(c.it, $event)"
-                >
-                  {{ deletingId === c.it.id ? '删除中…' : '删除' }}
-                </button>
-                <span class="it-card__go">
-                  查看行程
-                  <TravelIcon name="arrow-right" :size="15" />
+            <div class="trip__body">
+              <h3 class="trip__title">{{ c.it.plan.destination }}</h3>
+
+              <div class="trip__meta">
+                <span>
+                  <TravelIcon name="map" :size="13" />
+                  {{ c.transport.primary?.from ? `${c.transport.primary.from} → ${c.it.plan.destination}` : c.it.plan.destination }}
+                </span>
+                <span>
+                  <TravelIcon name="clock" :size="13" />
+                  {{ c.startDate || formatDateTime(c.it.updated_at).slice(0, 10) }}
+                </span>
+                <span v-if="c.activityCount > 0">
+                  <TravelIcon name="compass" :size="13" />
+                  {{ c.activityCount }} 项安排
                 </span>
               </div>
-            </footer>
+
+              <div v-if="c.prefs.length" class="trip__prefs">
+                <span
+                  v-for="p in c.prefs"
+                  :key="p"
+                  class="ptag"
+                  :class="`ptag--${preferenceTone(p)}`"
+                >{{ p }}</span>
+                <span v-if="c.extraPrefs" class="ptag ptag--plain">+{{ c.extraPrefs }}</span>
+              </div>
+
+              <footer class="trip__foot">
+                <span class="trip__budget tabular-nums">
+                  <template v-if="c.it.plan.budget != null">
+                    <small>预算</small> ¥{{ c.it.plan.budget.toLocaleString() }}
+                  </template>
+                  <template v-else>
+                    <small>预算待定</small>
+                  </template>
+                </span>
+                <span class="trip__go">
+                  查看详情
+                  <TravelIcon name="arrow-right" :size="14" />
+                </span>
+              </footer>
+            </div>
           </article>
+
+          <!-- 末尾虚线「规划下一段旅程」卡片 -->
+          <RouterLink to="/chat" class="trip-add">
+            <span class="trip-add__ico" aria-hidden="true">
+              <TravelIcon name="plus" :size="24" />
+            </span>
+            <strong>规划下一段旅程</strong>
+            <span>告诉 AI 想去的城市与天数，30 秒生成详细方案</span>
+          </RouterLink>
         </div>
 
         <nav v-if="total > PAGE_SIZE" class="it-pager" aria-label="行程分页">
           <button class="btn btn-ghost btn--sm" type="button" :disabled="!hasPrev" @click="gotoPage(page - 1)">
             上一页
           </button>
-          <span class="it-pager__info">第 {{ page }} / {{ totalPages }} 页 · 共 {{ total }} 份</span>
+          <span class="it-pager__info tabular-nums">第 {{ page }} / {{ totalPages }} 页 · 共 {{ total }} 份</span>
           <button class="btn btn-ghost btn--sm" type="button" :disabled="!hasNext" @click="gotoPage(page + 1)">
             下一页
           </button>
@@ -321,19 +470,430 @@ onMounted(load)
       </div>
     </main>
 
-    <!-- 返回顶部：行程多时列表很长，符合「已滚过一屏」才出现的自身判断 -->
+    <!-- 分享弹窗：复用现有真实 SharePanel 组件 -->
+    <Teleport to="body">
+      <template v-if="shareTarget">
+        <div class="share-backdrop" aria-hidden="true" @click="closeShareModal"></div>
+        <div
+          class="share-dialog"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="`分享 ${shareTarget.plan.destination}`"
+        >
+          <header class="share-dialog__head">
+            <div>
+              <h2>分享「{{ shareTarget.plan.destination }}」</h2>
+              <p>生成加密或免密链接，同行伙伴免登录也能直接查看</p>
+            </div>
+            <button
+              type="button"
+              class="share-dialog__close"
+              aria-label="关闭分享弹窗"
+              @click="closeShareModal"
+            >
+              ✕
+            </button>
+          </header>
+          <div class="share-dialog__body">
+            <SharePanel :itinerary-id="shareTarget.id" />
+          </div>
+        </div>
+      </template>
+    </Teleport>
+
     <BackToTop />
   </div>
 </template>
 
 <style scoped>
-.it-search {
-  display: flex;
-  gap: 10px;
-  margin: -8px 0 22px;
+.it-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text2);
 }
-.it-search__input { flex: 1; min-width: 0; }
 
+/* ==================== 筛选工具栏 ==================== */
+.it-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.it-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 220px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.it-search:focus-within {
+  border-color: var(--prim);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.it-search__ico {
+  color: var(--text3);
+  display: inline-flex;
+  margin-right: 8px;
+}
+.it-search__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 10px 0;
+  font-size: 0.88rem;
+  color: var(--text);
+  outline: none;
+}
+.it-search__input::placeholder { color: var(--text3); }
+.it-search__clear {
+  border: none;
+  background: transparent;
+  color: var(--text3);
+  font-size: 0.78rem;
+  padding: 4px 6px;
+  border-radius: 50%;
+}
+.it-search__clear:hover { color: var(--text); background: var(--panel2); }
+
+.it-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.it-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text2);
+  font-size: 0.82rem;
+  font-weight: 500;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+.it-filter:hover { border-color: var(--blue-300); color: var(--text); }
+.it-filter.is-active {
+  background: var(--prim);
+  border-color: var(--prim);
+  color: #fff;
+  font-weight: 600;
+}
+.it-filter__num {
+  font-size: 0.74rem;
+  opacity: 0.78;
+}
+
+.it-sort {
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text2);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.it-sort:focus {
+  outline: none;
+  border-color: var(--prim);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+/* ==================== 3 列实景行程卡片网格 ==================== */
+.trip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.trip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-l);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.24s, border-color 0.24s;
+}
+.trip:hover,
+.trip:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--blue-200);
+  outline: none;
+}
+
+.trip__cover {
+  position: relative;
+  height: 176px;
+  overflow: hidden;
+  background: var(--panel2);
+}
+.trip__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.trip:hover .trip__cover img { transform: scale(1.04); }
+
+.trip__cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px 20px;
+  color: #fff;
+}
+.trip__cover-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  opacity: 0.72;
+}
+.trip__cover-city {
+  margin-top: 2px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
+/* 左上状态徽标 */
+.trip__status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.trip__status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.st--upcoming {
+  background: rgba(16, 185, 129, 0.9);
+  color: #fff;
+}
+.st--planning {
+  background: rgba(29, 111, 224, 0.9);
+  color: #fff;
+}
+.st--done {
+  background: rgba(15, 23, 42, 0.68);
+  color: #e2e8f0;
+}
+
+/* 右下天数胶囊 */
+.trip__days {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* 右上角三点菜单 */
+.trip__menu-wrap {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+}
+.trip__more {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.54);
+  color: #fff;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background-color 0.18s;
+}
+.trip__more:hover { background: rgba(15, 23, 42, 0.8); }
+
+.trip__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 136px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.trip__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+}
+.trip__menu-item:hover:not(:disabled) { background: var(--panel2); }
+.trip__menu-item--danger { color: var(--danger); }
+.trip__menu-item--danger:hover:not(:disabled) { background: rgba(229, 72, 77, 0.1); }
+
+/* 卡片正文 */
+.trip__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 18px;
+}
+.trip__title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.trip__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 9px;
+  font-size: 0.8rem;
+  color: var(--text2);
+}
+.trip__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.trip__meta :deep(svg) { color: var(--text3); flex-shrink: 0; }
+
+.trip__prefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.trip__foot {
+  margin-top: auto;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.trip__budget {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.trip__budget small {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text3);
+  margin-right: 3px;
+}
+.trip__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--prim);
+  transition: gap 0.18s;
+}
+.trip:hover .trip__go { gap: 7px; }
+
+/* 虚线新增卡片 */
+.trip-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-height: 290px;
+  padding: 28px 22px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--r-l);
+  background: transparent;
+  color: var(--text2);
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s, transform 0.2s;
+}
+.trip-add:hover {
+  border-color: var(--prim);
+  background: var(--primary-soft);
+  color: var(--prim);
+  transform: translateY(-3px);
+}
+.trip-add__ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--prim);
+  margin-bottom: 4px;
+}
+.trip-add strong { font-size: 0.96rem; color: var(--text); }
+.trip-add span { font-size: 0.8rem; color: var(--text3); max-width: 22ch; line-height: 1.55; }
+
+/* 分页 */
 .it-pager {
   display: flex;
   align-items: center;
@@ -344,381 +904,85 @@ onMounted(load)
 }
 .it-pager__info { font-size: 0.84rem; color: var(--text2); }
 
-.it-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
-}
-
-.it-card {
-  position: relative;
-  padding: 22px 22px 18px;
-  cursor: pointer;
-  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.22s, border-color 0.22s;
-  overflow: hidden;
-}
-
-.it-card__foot-ops {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.it-card__del {
-  padding: 4px 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text3);
-  font-size: 0.76rem;
-  opacity: 0;
-  transition: opacity 0.18s, color 0.18s, background-color 0.18s;
-}
-.it-card:hover .it-card__del,
-.it-card:focus-within .it-card__del { opacity: 1; }
-.it-card__del:hover:not(:disabled) {
-  color: var(--danger);
-  background: rgba(224, 82, 82, 0.1);
-}
-.it-card__del:disabled { opacity: 0.7; cursor: not-allowed; }
-
-/* 顶部渐变纸条：像行程票据的抬头 */
-.it-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--grad);
-  opacity: 0;
-  transition: opacity 0.25s;
-}
-.it-card:hover::before, .it-card:focus-visible::before { opacity: 1; }
-
-.it-card:hover, .it-card:focus-visible {
-  transform: translateY(-5px);
-  box-shadow: var(--shadow-lift);
-  border-color: transparent;
-}
-
+/* 加载态与空状态 */
 .btn-gap { margin-top: 18px; }
-
-.it-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* 左侧信息列：min-width:0 是必须的。
-   flex 子项默认 min-width:auto，长目的地名（如「两江四湖·象鼻山」）
-   会把右侧印章挤出卡片，而不是正常换行。 */
-.it-card__where {
-  min-width: 0;
-  flex: 1;
-}
-
-.it-card__dest {
-  font-family: var(--font-display);
-  font-size: 1.55rem;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  color: var(--text);
-}
-
-/* 天数与预算合成一行次级信息：比原来「大字 + 徽标」的主次更清楚 */
-.it-card__sub {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 7px;
-  font-size: 0.82rem;
-  color: var(--text2);
-}
-.it-card__days {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--blue-50);
-  color: var(--blue-700);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-:root[data-theme='dark'] .it-card__days {
-  background: rgba(37, 99, 235, 0.18);
-  color: var(--blue-300);
-}
-.it-card__dot { color: var(--text3); }
-.it-card__budget { font-weight: 550; }
-
-/* 右上角的罗盘印章：给卡片一个视觉锚点，避免右侧空荡 */
-.it-card__stamp {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  background: var(--blue-50);
-  color: var(--blue-600);
-  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.25s;
-}
-:root[data-theme='dark'] .it-card__stamp {
-  background: rgba(37, 99, 235, 0.16);
-  color: var(--blue-400);
-}
-/* 悬停时印章轻微转向，作为「这张卡活着」的反馈 */
-.it-card:hover .it-card__stamp,
-.it-card:focus-visible .it-card__stamp {
-  transform: rotate(-12deg) scale(1.06);
-  background: var(--blue-100);
-}
-
-/* ============================================================
-   车票信息块
-   ------------------------------------------------------------
-   设计思路：把它做成一张**票据**而不是一排 chip。
-   · 左侧竖线（color bar）区分「这是另一种信息」，与正文拉开
-   · 主车次占一行：站名 → 站名 + 车次（等宽字）+ 「推荐」小标签
-   · 时刻 / 座别 / 价格 作为次级事实排在第二行，字号更小、颜色更淡
-   · 备选车次另起一组，整体降一级（更小、更灰），不抢主车次
-   ============================================================ */
-.ticket {
-  position: relative;
-  margin-top: 16px;
-  padding: 12px 14px 12px 16px;
-  border-radius: 12px;
-  background: var(--panel2);
-  border: 1px solid var(--border);
-}
-/* 左侧色条：票据的「边」 */
-.ticket::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--grad);
-  opacity: 0.85;
-}
-
-.ticket__route {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  font-size: 0.9rem;
-  font-weight: 650;
-  color: var(--text);
-}
-.ticket__station { letter-spacing: -0.01em; }
-.ticket__arrow {
-  color: var(--text3);
-  flex-shrink: 0;
-}
-/* 车次用等宽字：它是编号而非词语，等宽能一眼扫出并便于逐个比对 */
-.ticket__no {
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--blue-700);
-  letter-spacing: 0.02em;
-}
-:root[data-theme='dark'] .ticket__no { color: var(--blue-300); }
-
-/* 「推荐」：金色小标签。金是本站既有的点缀色，且与「备选」的灰形成明确对比 */
-.ticket__rec {
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: var(--gold-soft);
-  color: var(--gold-600);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-:root[data-theme='dark'] .ticket__rec {
-  background: rgba(214, 158, 46, 0.18);
-  color: var(--gold-400);
-}
-
-.ticket__facts {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 7px;
-  font-size: 0.79rem;
-  color: var(--text2);
-}
-/* 时刻用等宽字，数字对齐后更好读 */
-.ticket__time {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.01em;
-}
-.ticket__seat {
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  font-size: 0.72rem;
-}
-/* 价格是决策信息，稍作强调 */
-.ticket__price {
-  margin-left: auto;
-  font-weight: 750;
-  font-size: 0.86rem;
-  color: var(--text);
-}
-
-/* ---- 备选车次：整体降一级 ---- */
-.ticket__alts {
-  list-style: none;
-  margin: 9px 0 0;
-  padding: 9px 0 0;
-  border-top: 1px dashed var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.ticket__alt {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 0.76rem;
-  /* 弱化：文字用 text3，不参与「一眼扫过」的竞争 */
-  color: var(--text3);
-}
-.ticket__alt-label {
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-}
-.ticket__alt-no {
-  font-family: var(--mono);
-  font-weight: 650;
-}
-.ticket__alt-time { font-family: var(--mono); font-size: 0.74rem; }
-/* 备选的目的地站：比同行的「备选」标签更实一点，
-   因为它是「这趟车去哪里」这一决策信息，不该和标签一样淡 */
-.ticket__alt-to {
-  color: var(--text2);
-  font-weight: 550;
-}
-.ticket__alt-price { margin-left: auto; }
-
-/* 兜底：认不出结构时按纯文本展示 */
-.ticket--plain {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 0.8rem;
-  line-height: 1.6;
-  color: var(--text2);
-}
-
-/* ============================================================
-   主题标签
-   ------------------------------------------------------------
-   .ptag 与各语义色（--history/--nature/--food/--shopping/--leisure/--plain）
-   定义在全局 main.css —— 行程**详情页**也要用同一套，
-   写两处必然漂移（同一标签在两个页面变两个颜色）。
-   这里只负责本页的排布。
-   ============================================================ */
-.it-card__prefs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 14px;
-}
-
-.it-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border);
-}
-
-.it-card__date {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text3);
-  font-size: 0.76rem;
-}
-
-/* 「查看行程」：从弱化的灰色文字改为有底色的按钮态，加强存在感。
-   卡片整体可点，这里是**视觉承诺**而非独立交互元素，故不做成真按钮。 */
-.it-card__go {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  border-radius: 9px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--blue-700);
-  background: var(--blue-50);
-  transition: color 0.2s, background-color 0.2s, gap 0.2s;
-}
-:root[data-theme='dark'] .it-card__go {
-  color: var(--blue-300);
-  background: rgba(37, 99, 235, 0.16);
-}
-.it-card:hover .it-card__go,
-.it-card:focus-visible .it-card__go {
-  gap: 8px;
-  color: #fff;
-  background: var(--prim);
-}
-
-/* ---- 加载态：航线上的光点 ---- */
 .loader-route {
   display: block;
   width: 120px;
   height: 24px;
   margin: 0 auto 14px;
-  color: var(--blue-600);
+  color: var(--prim);
 }
-
-/* ---- 空状态插画 ---- */
 .empty--rich { padding: 56px 24px; }
-
 .empty__art {
   display: block;
   width: 128px;
   height: 102px;
   margin: 0 auto 20px;
-  color: var(--blue-600);
+  color: var(--prim);
   opacity: 0.85;
 }
 .empty__art svg { width: 100%; height: 100%; }
-
 .empty--rich h3 { font-family: var(--font-display); font-size: 1.3rem; }
 .empty--rich p { max-width: 32em; margin: 8px auto 0; line-height: 1.75; }
 
-@media (max-width: 720px) {
-  .page-head { flex-direction: column; align-items: stretch; gap: 14px; }
-  .it-head-cta { width: 100%; justify-content: center; }
-  .it-search { flex-direction: column; margin-top: 0; }
-  .it-grid { grid-template-columns: 1fr; gap: 14px; }
-  .it-card__del { opacity: 1; }
-  .it-pager { gap: 10px; }
+/* 分享弹窗 */
+.share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(14, 26, 41, 0.56);
+  backdrop-filter: blur(4px);
+}
+.share-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 95;
+  width: min(680px, calc(100vw - 28px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-l);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.share-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.share-dialog__head h2 { font-size: 1.08rem; font-weight: 700; }
+.share-dialog__head p { font-size: 0.8rem; color: var(--text3); margin-top: 3px; }
+.share-dialog__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--text2);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.share-dialog__close:hover { color: var(--text); border-color: var(--prim); }
+.share-dialog__body {
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1040px) {
+  .trip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .it-controls { flex-direction: column; align-items: stretch; }
+  .trip-grid { grid-template-columns: 1fr; gap: 16px; }
+  .trip-add { min-height: 180px; }
 }
 </style>
-

@@ -358,11 +358,12 @@ const view = computed<ViewBlock[]>(() =>
   color: var(--text2);
 }
 
-/* ---------- 行程片段 ---------- */
+/* ---------- 行程片段（v2 卡片化呈现） ---------- */
 .mb__trip {
-  border: 1px solid var(--blue-200);
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(37, 99, 235, 0.035), transparent 60%);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-m);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 .mb__trip-head {
@@ -370,73 +371,69 @@ const view = computed<ViewBlock[]>(() =>
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 13px;
-  border-bottom: 1px solid var(--blue-100, var(--hairline));
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--hairline);
 }
 .mb__trip-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--prim);
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--ink-deep);
 }
 .mb__trip-btn {
-  padding: 5px 12px;
-  border-radius: 7px;
-  background: var(--panel);
-  border: 1px solid var(--blue-200);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid transparent;
   color: var(--prim);
-  font-size: 0.77rem;
-  font-weight: 650;
+  font-size: 0.78rem;
+  font-weight: 700;
   transition: background-color 0.18s, border-color 0.18s, transform 0.18s;
 }
 .mb__trip-btn:hover {
-  background: var(--primary-soft);
-  border-color: var(--prim);
+  background: var(--blue-600);
+  color: #fff;
   transform: translateY(-1px);
 }
 
-/* ---- 表格 ----
-   模型给车次/票价/天气这类多列信息时会写 markdown 表格。
-   外层 wrap 负责横向滚动：列多时（车次表常有 5~6 列）窄屏必然放不下，
-   让表格自己滚而不是撑破消息区。 */
+/* ---- 表格（v2 车次/比选卡片质感 + 等宽数字对齐） ---- */
 .mb__table-wrap {
   overflow-x: auto;
-  margin: 4px 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-s);
+  margin: 6px 0;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-m);
+  box-shadow: var(--shadow-sm);
 }
 
 .mb__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .mb__table th,
 .mb__table td {
-  padding: 8px 12px;
+  padding: 11px 16px;
   text-align: left;
-  white-space: nowrap;   /* 单元格不折行，避免「G1234」被拆成两行 */
+  white-space: nowrap;
   border-bottom: 1px solid var(--hairline);
 }
 
-/* 表头：淡底 + 深字，与数据行拉开层次 */
 .mb__table th {
-  background: var(--surface-soft);
-  font-weight: 650;
-  color: var(--text);
-  font-size: 0.8rem;
+  background: var(--panel2);
+  font-weight: 700;
+  color: var(--text3);
+  font-size: 0.78rem;
 }
 
 .mb__table tbody tr:last-child td { border-bottom: none; }
-/* 悬停整行高亮：横向比对车次时不容易看错行 */
-.mb__table tbody tr:hover { background: var(--blue-50); }
+.mb__table tbody tr:hover { background: var(--primary-soft); }
 
-/* 首列用等宽并加粗：车次号、日期这类标识符最需要纵向对齐 */
 .mb__table-first {
   font-family: var(--mono);
-  font-weight: 650;
-  color: var(--text);
+  font-weight: 800;
+  color: var(--ink-deep);
 }
 
 /* 行内 **粗体** */
@@ -445,25 +442,25 @@ const view = computed<ViewBlock[]>(() =>
 .mb__days {
   list-style: none;
   margin: 0;
-  padding: 8px 13px 11px;
+  padding: 14px 18px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 .mb__day {
   display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 11px;
+  grid-template-columns: 58px 1fr;
+  gap: 12px;
   align-items: start;
 }
 .mb__day-no {
   font-family: var(--mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--prim);
-  background: var(--primary-soft);
-  border-radius: 6px;
-  padding: 3px 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  background: var(--blue-600);
+  border-radius: 999px;
+  padding: 4px 0;
   text-align: center;
 }
 .mb__day-body {

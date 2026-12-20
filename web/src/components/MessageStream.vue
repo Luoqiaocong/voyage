@@ -108,6 +108,15 @@ const emit = defineEmits<{
             <TravelIcon name="compass" :size="13" />
             重新生成
           </button>
+          <button
+            v-if="msg.role === 'assistant'"
+            class="op-btn op-btn--accent"
+            title="把这段方案提取为正式行程"
+            @click="emit('extract')"
+          >
+            <TravelIcon name="luggage" :size="13" />
+            一键提取行程
+          </button>
         </div>
       </div>
     </div>
@@ -244,12 +253,12 @@ const emit = defineEmits<{
 .msg--assistant { flex-direction: row; }
 
 .msg__avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  /* 同 chat-empty__logo：图标自带完整方形底，故容器不再叠渐变 */
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-sm);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -276,10 +285,12 @@ const emit = defineEmits<{
 }
 
 .msg--user .msg__bubble {
-  background: var(--grad);
+  background: var(--blue-600);
   color: #fff;
-  border-radius: 16px 16px 5px 16px;
-  box-shadow: 0 6px 18px var(--glow);
+  padding: 13px 18px;
+  border-radius: 20px 20px 6px 20px;
+  font-size: 0.95rem;
+  box-shadow: 0 8px 20px rgba(29, 111, 224, 0.22);
 }
 
 /* ---- 助手消息卡片 ----
@@ -337,9 +348,13 @@ const emit = defineEmits<{
   border-color: var(--border);
   color: var(--text);
 }
+.op-btn--accent {
+  color: var(--prim);
+  font-weight: 700;
+}
 .op-btn--accent:hover {
   background: var(--primary-soft);
-  border-color: var(--blue-200);
+  border-color: var(--blue-300);
   color: var(--prim);
 }
 

@@ -257,27 +257,23 @@ defineExpose({ focus })
    ============================================================ */
 .composer {
   flex-shrink: 0;
-  /*
-   * 最大宽度与消息流（.chat-stream 的 820px）对齐并居中。
-   *
-   * 原先是整块铺满可用宽度 —— 在宽屏上输入框会被拉到一千多像素，
-   * 一行能塞下好几个句子，视觉上又长又空，与上方消息的宽度也对不齐。
-   * 收窄到与消息同宽后，输入区与对话内容形成同一条中轴。
-   */
   width: 100%;
   max-width: 820px;
-  margin: 0 auto 16px;
-  padding: 6px 8px 8px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  margin: 0 auto 18px;
+  padding: 10px 14px 10px 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 24px;
   background: var(--panel);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 18px 40px rgba(11, 42, 74, 0.14);
   transition: border-color 0.2s, box-shadow 0.22s, background-color 0.2s;
 }
-/* 聚焦态：主色描边 + 柔和外环。整组一起亮，而不是只给 textarea 描边 */
+:root[data-theme='dark'] .composer {
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+}
+/* 聚焦态：主色描边 + 柔和外环 */
 .composer:focus-within {
-  border-color: var(--prim);
-  box-shadow: 0 0 0 3px var(--primary-soft), var(--shadow-sm);
+  border-color: var(--blue-600);
+  box-shadow: 0 0 0 4px rgba(29, 111, 224, 0.14), 0 18px 40px rgba(11, 42, 74, 0.14);
 }
 /* 生成中降低视觉存在感，暗示此刻不该输入 */
 .composer:has(.composer__box:disabled) {
@@ -407,27 +403,24 @@ defineExpose({ focus })
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 13px;
+  border-radius: 50%;
   background: var(--panel2);
   color: var(--text3);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   box-shadow: none;
-  transition: transform 0.2s, box-shadow 0.22s, background-color 0.22s,
-    color 0.22s, border-color 0.22s;
+  transition: transform 0.18s, background-color 0.18s, color 0.18s, border-color 0.18s;
 }
-/* 有内容：实心主色 + 光晕 */
+/* 有内容：克制纯色旅行蓝 */
 .send-btn--ready {
-  background: var(--grad);
+  background: var(--blue-600);
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 6px 18px var(--glow);
 }
 .send-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: saturate(1.08);
 }
 .send-btn--ready:hover:not(:disabled) {
-  box-shadow: 0 10px 24px var(--glow);
+  background: var(--blue-700);
 }
 .send-btn:active:not(:disabled) {
   transform: translateY(0);
@@ -505,38 +498,30 @@ defineExpose({ focus })
   transition: color 0.18s, border-color 0.18s, background-color 0.18s, transform 0.18s,
               box-shadow 0.18s;
 }
-/*
- * 彩色芯片：8 个语义色，浅底 + 同族深字 + 稍深的边框。
- *
- * 底色都取 *-50 级别（或等价的极浅色），文字取 *-600/700 ——
- * 与行程标签（.ptag）用同一套「浅底深字」规则，所以两处放在一起不打架。
- * 边框用比底色略深一档的同族色，让芯片在浅色背景上有轮廓、不糊成一片。
- */
-.quick-chip--food    { background: #fdf6e7; color: var(--gold-600);   border: 1px solid #f5e6c8; }
-.quick-chip--budget  { background: var(--blue-50); color: var(--blue-700); border: 1px solid var(--blue-100); }
-.quick-chip--weather { background: #eaf7fb; color: var(--cyan-600);   border: 1px solid #cdeaf3; }
-.quick-chip--nature  { background: #eefaf1; color: var(--green-600);  border: 1px solid #d6f0de; }
-.quick-chip--history { background: #f5f1fe; color: var(--purple-600); border: 1px solid #e6dcfb; }
-.quick-chip--photo   { background: #fef3f8; color: var(--rose-600);   border: 1px solid #fbd9e8; }
-.quick-chip--family  { background: #fff7ed; color: var(--amber-600);  border: 1px solid #fde8cf; }
-.quick-chip--plan    { background: #eef4fb; color: #31527a;           border: 1px solid #d5e3f2; }
+/* v2 视觉克制：快捷建议统一柔和中性胶囊，悬停时亮起主蓝，消除多色糖果噪音 */
+.quick-chip--food,
+.quick-chip--budget,
+.quick-chip--weather,
+.quick-chip--nature,
+.quick-chip--history,
+.quick-chip--photo,
+.quick-chip--family,
+.quick-chip--plan {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1.5px solid var(--border);
+  font-weight: 600;
+}
 
-/* 深色主题：浅底深字在暗背景上发闷，改成半透明底 + 提亮文字 */
-:root[data-theme='dark'] .quick-chip--food    { background: rgba(214, 158, 46, 0.16); color: var(--gold-400);   border-color: rgba(214, 158, 46, 0.3); }
-:root[data-theme='dark'] .quick-chip--budget  { background: rgba(37, 99, 235, 0.16);  color: var(--blue-300);   border-color: rgba(37, 99, 235, 0.3); }
-:root[data-theme='dark'] .quick-chip--weather { background: rgba(14, 165, 233, 0.16); color: var(--cyan-400);   border-color: rgba(14, 165, 233, 0.3); }
-:root[data-theme='dark'] .quick-chip--nature  { background: rgba(56, 161, 105, 0.16); color: var(--green-400);  border-color: rgba(56, 161, 105, 0.3); }
-:root[data-theme='dark'] .quick-chip--history { background: rgba(139, 92, 246, 0.16); color: var(--purple-400); border-color: rgba(139, 92, 246, 0.3); }
-:root[data-theme='dark'] .quick-chip--photo   { background: rgba(244, 114, 182, 0.16); color: var(--rose-400);  border-color: rgba(244, 114, 182, 0.3); }
-:root[data-theme='dark'] .quick-chip--family  { background: rgba(251, 191, 36, 0.16); color: var(--amber-400);  border-color: rgba(251, 191, 36, 0.3); }
-:root[data-theme='dark'] .quick-chip--plan    { background: rgba(127, 168, 248, 0.14); color: var(--blue-300);  border-color: rgba(127, 168, 248, 0.28); }
-
-/* 悬停：底色压深一档、边框用主色，明确「可点」 */
 .quick-chip:hover {
-  color: var(--prim);
-  border-color: var(--blue-300);
+  color: var(--blue-600);
+  border-color: var(--blue-600);
+  background: var(--primary-soft);
   transform: translateY(-1px);
-  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.12);
+}
+:root[data-theme='dark'] .quick-chip:hover {
+  color: var(--blue-400);
+  border-color: var(--blue-400);
 }
 
 .chips-enter-active,

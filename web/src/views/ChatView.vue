@@ -1468,52 +1468,16 @@ watch(streaming, (v) => {
 </template>
 
 <style scoped>
-.chat-page { height: 100vh; display: flex; flex-direction: column; position: relative; z-index: 1; }
+.chat-page { height: 100vh; display: flex; flex-direction: column; position: relative; z-index: 1; background: var(--bg); }
 
-/* 消息区的底纹：一层几乎看不见的地图纹理。
-   目的不是「看到地图」，而是让大片留白不至于像一张死白的纸。
-   用 fixed 定位避免随滚动移动产生眩晕感。 */
-.chat-page::before {
-  content: '';
-  position: fixed;
-  inset: var(--nav-h) 0 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  background-image:
-    radial-gradient(circle at 12% 22%, rgba(37, 99, 235, 0.05), transparent 42%),
-    radial-gradient(circle at 88% 72%, rgba(14, 165, 233, 0.045), transparent 45%);
-}
-
-/* ============================================================
-   对话页主容器
-   ------------------------------------------------------------
-   原先左侧会话列表与右侧对话区是**两个独立的圆角卡片**并排：
-   各自带 border / border-radius / background，中间隔着 16px 的 gap
-   —— 视觉上是「两块拼在一起」，切换视线时会有明显的断裂感。
-
-   现在改为**一个整体面板**：
-     · 容器自身承担边框与圆角，内部两块不再各画边框
-     · 去掉 gap，两块紧邻，靠**背景色差**区分左右
-       侧栏 --bg2（比页面底色略深一档）/ 主区 --panel（白）
-       这两个变量在设计系统里本就是这个层级关系，直接拿来用
-     · 两者之间只留 1px 极细分割线（--hairline 太淡、--border 更清楚）
-     · 分割线宽度用变量 --divider-w 控制：折叠侧栏时归零，
-       既不用改 border-width（那会跳变），也不用条件类
-   ============================================================ */
 .chat-main {
   flex: 1;
   min-height: 0;
   display: grid;
-  /* 侧栏宽度用变量控制：折叠时只改变量，主区自动铺满，
-     不必让 JS 参与布局计算 */
-  --side-w: 272px;
+  --side-w: 276px;
   --divider-w: 1px;
   grid-template-columns: var(--side-w) var(--divider-w) 1fr;
-  margin: 0 16px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-m);
-  background: var(--panel);
+  background: var(--bg);
   position: relative;
   z-index: 1;
   transition: grid-template-columns 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -1532,22 +1496,12 @@ watch(streaming, (v) => {
 
 /* ==================== 侧边栏 ==================== */
 .chat-side {
-  /*
-   * 不再是独立卡片：边框与圆角交给外层容器，这里只负责背景。
-   * 用 --bg2 而不是 --panel —— 比主区的白底深一档，
-   * 于是左右两侧靠**背景色差**自然分开，而不需要两条边框。
-   * 左侧圆角仍需自己画：容器没有 overflow:hidden（见 .chat-main 注释）。
-   */
-  background: var(--bg2);
-  border-radius: var(--r-m) 0 0 var(--r-m);
+  background: var(--panel2);
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  /* ::after / 折叠按钮的绝对定位以它为参照 */
   position: relative;
-  /* min-width:0 是折叠所必需：否则内容的最小宽度会把网格列撑住，
-     即使轨道被设为 0 也收不回去（flex/grid 的经典坑） */
   min-width: 0;
 }
 
@@ -1665,14 +1619,13 @@ watch(streaming, (v) => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  /* 左右与顶部操作栏对齐；下方留出与列表的间隔 */
-  margin: 0 12px 10px;
-  padding: 10px 14px;
-  border-radius: 11px;
+  margin: 0 14px 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
   background: var(--grad);
   color: #fff;
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 600;
   box-shadow: 0 6px 16px var(--glow);
   transition: transform 0.2s, filter 0.2s, box-shadow 0.2s;
 }
@@ -1718,7 +1671,7 @@ watch(streaming, (v) => {
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text3);
-  background: var(--bg2);
+  background: var(--panel2);
 }
 
 /* ============================================================
@@ -1920,16 +1873,16 @@ watch(streaming, (v) => {
   color: inherit;
   text-align: left;
 }
-.conv-item:hover { background: var(--panel2); transform: translateX(2px); }
+.conv-item:hover { background: var(--panel); }
 /* 键盘聚焦要有可见指示，否则 Tab 过去看不出焦点在哪 */
 .conv-item:focus-visible {
   outline: 2px solid var(--prim);
   outline-offset: -2px;
 }
 .conv-item--active {
-  background: var(--grad-soft);
-  border-color: var(--blue-200);
-  box-shadow: inset 2px 0 0 var(--prim);
+  background: var(--panel);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 /* 当前会话左侧的地图钉，比纯色条更有旅行意味 */
@@ -1994,15 +1947,8 @@ watch(streaming, (v) => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* 让「回到底部」箭头能相对消息区绝对定位 */
   position: relative;
-  /*
-   * 不再是独立卡片：不再画自己的边框与圆角，那些由外层 .chat-main 统一承担。
-   * 背景保持 --panel（白）—— 与侧栏的 --bg2 形成色差，左右自然分开。
-   * 右侧圆角仍需自己画：容器没有 overflow:hidden。
-   */
-  background: var(--panel);
-  border-radius: 0 var(--r-m) var(--r-m) 0;
+  background: var(--bg);
   overflow: hidden;
 }
 
@@ -2158,8 +2104,9 @@ watch(streaming, (v) => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 18px;
-  border-bottom: 1px solid var(--hairline);
+  padding: 12px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -2227,35 +2174,40 @@ watch(streaming, (v) => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 13px;
-  border-radius: 9px;
+  padding: 8px 15px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text2);
   font-size: 0.82rem;
   font-weight: 500;
   white-space: nowrap;
-  transition: transform 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s, border-color 0.2s, color 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 .tool-btn :deep(svg) { color: var(--text3); transition: color 0.2s; }
 .tool-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--blue-300);
   color: var(--text);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.1);
+  box-shadow: var(--shadow-sm);
 }
 .tool-btn:hover:not(:disabled) :deep(svg) { color: var(--prim); }
 .tool-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* 主操作（提取行程）用主色描边强调，但不抢发送按钮的实心高对比 */
+/* 主操作（提取行程）：清晰实心主蓝胶囊，与 v2 视觉层级统一 */
 .tool-btn--accent {
-  border-color: var(--blue-200);
-  background: var(--primary-soft);
-  color: var(--prim);
+  border-color: var(--prim);
+  background: var(--prim);
+  color: #fff;
   font-weight: 600;
 }
-.tool-btn--accent :deep(svg) { color: var(--prim); }
-.tool-btn--accent:hover:not(:disabled) { background: var(--blue-100); }
+.tool-btn--accent :deep(svg) { color: #fff; }
+.tool-btn--accent:hover:not(:disabled) {
+  background: var(--prim-hover);
+  border-color: var(--prim-hover);
+  color: #fff;
+}
+.tool-btn--accent:hover:not(:disabled) :deep(svg) { color: #fff; }
 
 /* 流式阶段条的样式已随该组件一并移除。
    它曾是夹在工具条与消息区之间的一条通栏强调色横条，与消息区的等待块
@@ -2284,7 +2236,6 @@ watch(streaming, (v) => {
      所以分割线那一列也要去掉（否则会多出一条 1px 的空列） */
   .chat-main {
     grid-template-columns: 1fr;
-    margin: 0 10px 10px;
   }
   .chat-divider { display: none; }
   /*

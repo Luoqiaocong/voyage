@@ -1,17 +1,4 @@
 <script setup lang="ts">
-/**
- * ProfileView · 我的 / 个人中心
- *
- * 布局（方案1：上沉浸 + 下分栏）
- *   1. 顶部沉浸区：旅行感渐变 + 地图纹理，大头像（可点击更换）、
- *      昵称与关键数据、两个主操作
- *   2. 下方左右分栏：左「基本资料」，右「账号安全 + 会话与账号」
- *   3. 通栏「我的记忆」
- *
- * 数据真实性：顶部的行程/对话/记忆数全部来自真实接口，
- * 三个请求并行且各自 catch——某一个失败只影响对应数字，不让整块消失。
- * 个人主页上出现写死的假数字最伤信任，所以宁可显示 0 也不编。
- */
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/AppNavbar.vue'
@@ -28,34 +15,29 @@ import { useLogout } from '@/composables/useLogout'
 import { canAccessAdmin, roleLabel } from '@/utils/role'
 import { useUserStore } from '@/stores/user'
 
+type TabKey = 'profile' | 'memories' | 'security'
+
 const router = useRouter()
 const ui = useUiStore()
 const user = useUserStore()
+
+const activeTab = ref<TabKey>('profile')
 
 const avatars = ref<string[]>([])
 const username = ref('')
 const avatar = ref('')
 const savingProfile = ref(false)
-/** 是否存在未保存改动：决定保存按钮的可用态与文案 */
 const dirty = ref(false)
-/** 头像选择弹窗 */
 const pickerOpen = ref(false)
 const loadingAvatars = ref(true)
 
 /* ---------------- 注销账号弹窗 ---------------- */
-/** 是否展示注销弹窗 */
 const delOpen = ref(false)
-/** 用户填写的邮箱验证码 */
 const delCode = ref('')
-/** 注销请求进行中（禁用按钮、禁止关闭弹窗） */
 const deleting = ref(false)
-/** 验证码发送中 */
 const delSending = ref(false)
-/** 弹窗内的错误提示（验证码错误等） */
 const delError = ref('')
-/** 重发倒计时（秒） */
 const delCountdown = ref(0)
-/** 倒计时定时器句柄；离开页面时必须清掉，否则会在已卸载的组件上改状态 */
 let delTimer: number | null = null
 
 const pwdForm = reactive({ current: '', next: '', confirm: '' })
@@ -65,7 +47,14 @@ const showPwd = ref(false)
 const footprint = reactive({ itineraries: 0, conversations: 0, memories: 0 })
 const loadingFootprint = ref(true)
 
+function onDocKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  if (pickerOpen.value) pickerOpen.value = false
+  if (delOpen.value && !deleting.value) closeDeleteModal()
+}
+
 onMounted(async () => {
+  document.addEventListener('keydown', onDocKeydown)
   const info = await user.fetchUserInfo(true)
   if (info) {
     username.value = info.username ?? ''
@@ -73,7 +62,6 @@ onMounted(async () => {
   }
   dirty.value = false
 
-  // 头像库与足迹数据互不依赖，并行拉取
   const [lib, its, convs, mems] = await Promise.allSettled([
     getAvatars(),
     countItineraries(),
@@ -96,39 +84,9 @@ const displayName = computed(
   () => user.userInfo?.username || user.userInfo?.email?.split('@')[0] || '旅行者'
 )
 const initial = computed(() => displayName.value.slice(0, 1).toUpperCase())
-/**
- * 是否展示「管理员」标识。
- * 两种管理员都展示 —— 原先只认 'admin'，引入 super_admin 后超管反而没有标识。
- * 文案区分档次，让用户一眼看出自己能不能改动数据。
- */
 const isAdmin = computed(() => canAccessAdmin(user.userInfo?.role))
 const adminRoleLabel = computed(() => roleLabel(user.userInfo?.role))
 
-/* ---------------- 顶部数据与主操作 ---------------- */
-const heroStats = computed(() => [
-  { value: footprint.itineraries, label: '行程', to: '/itineraries' },
-  { value: footprint.conversations, label: '对话', to: '/chat' },
-  { value: footprint.memories, label: '偏好记忆', to: '' }
-])
-
-/**
- * 查看行程：直接去行程列表。
- *
- * 原先是「新建行程」并跳到对话页（带一句起始语）。改成查看是因为
- * 这个按钮在个人主页属于**回看自己的成果**这一类动作 ——
- * 主页上半部分展示的是足迹、统计与偏好，用户在这里想看的是
- * 「我攒下了什么」，而不是再开一次新的规划。
- * 新建行程的入口在导航栏「规划」与行程页，那才是它的归属。
- */
-function viewTrips() {
-  router.push('/itineraries')
-}
-
-/**
- * 密码强度（0–4）。
- * 前端只做提示，真正校验在后端；不引第三方库，
- * 一个启发式规则足以覆盖「太短 / 太单一 / 常见弱口令」三类主要问题。
- */
 const pwdStrength = computed(() => {
   const v = pwdForm.next
   if (!v) return { score: 0, label: '', hint: '' }
@@ -140,7 +98,6 @@ const pwdStrength = computed(() => {
   if (kinds >= 2) score++
   if (kinds >= 3) score++
 
-  // 明显弱的模式直接压到最低档，避免「Aa123456」被评为很强
   if (/^(.)\1+$/.test(v) || /^(?:0123|1234|abcd|qwer|password|admin)/i.test(v)) {
     score = Math.min(score, 1)
   }
@@ -168,7 +125,6 @@ const canSubmitPwd = computed(
     pwdForm.next === pwdForm.confirm
 )
 
-/* ---------------- 资料 ---------------- */
 function openPicker() {
   if (loadingAvatars.value) {
     ui.toast('头像库还在加载…', 'info')
@@ -185,6 +141,7 @@ function chooseAvatar(name: string) {
   avatar.value = name
   dirty.value = true
   pickerOpen.value = false
+  activeTab.value = 'profile'
 }
 
 async function saveProfile() {
@@ -235,37 +192,18 @@ async function savePassword() {
   }
 }
 
-/**
- * 退出登录改用共享 composable。
- *
- * 原先这段逻辑只存在于本文件，于是「退出登录」只能在个人页最底部找到 ——
- * 登出是账号级操作，藏在二级页面底部不合常规。现在导航栏的头像菜单
- * 与这里共用同一份实现（见 composables/useLogout.ts），行为必然一致。
- */
 const { doLogout } = useLogout()
 
 async function handleLogout() {
   await doLogout()
 }
 
-async function handleDeleteAccount() {
-  // 打开专用弹窗（而不是一句文本确认）：注销需要邮箱验证码二次确认，
-  // 确认文案本身说不清「去哪拿码、填在哪」，必须给出可操作的界面。
+function handleDeleteAccount() {
   delCode.value = ''
   delError.value = ''
   delOpen.value = true
 }
 
-/* ---------------- 注销：邮箱验证码 ---------------- */
-
-/**
- * 发送验证码到**当前账号绑定的邮箱**。
- *
- * 界面刻意只放一个验证码输入框、不要求填邮箱：
- * 邮箱是已知的（就是登录的这个账号），让用户再输一遍既多余，
- * 又容易输成别的邮箱 —— 那样验证码会发到不该去的地方。
- * 这里只是为了在提示里告诉用户「发去哪了」，才读一下 email。
- */
 async function handleSendDeleteCode() {
   const email = user.userInfo?.email
   if (!email) {
@@ -304,7 +242,6 @@ function stopDeleteTimer() {
 const delSendText = computed(() =>
   delCountdown.value > 0 ? `${delCountdown.value} 秒后重发` : '发送验证码'
 )
-
 const canConfirmDelete = computed(
   () => delCode.value.trim().length === 6 && !deleting.value
 )
@@ -327,93 +264,132 @@ async function confirmDeleteAccount() {
     ui.toast('账号已注销', 'success')
     router.replace('/')
   } catch (e: any) {
-    // 验证码错误等业务失败：留在弹窗里让用户重填，而不是关掉重来
     delError.value = e?.message ?? '注销失败，请稍后重试'
   } finally {
     deleting.value = false
   }
 }
 
-onUnmounted(stopDeleteTimer)
+onUnmounted(() => {
+  document.removeEventListener('keydown', onDocKeydown)
+  stopDeleteTimer()
+})
 </script>
 
 <template>
   <div class="pf-page">
     <AppNavbar />
+
     <main id="main" tabindex="-1">
-      <div class="container page">
-        <!-- ==================== 1. 顶部沉浸区 ==================== -->
-        <!--
-          原先这里铺了一层 MapTexture（抽象大陆弧线 + 虚线航线 + 圆点站点 +
-          经纬网格，并在右上角用径向遮罩渐隐）。用户要求去掉这些装饰线：
-          顶部这块改用**纯色渐变**承担视觉身份（见 .hero-card），
-          不再叠任何图形 —— 背景干净，内容自然更突出。
-        -->
-        <section class="hero-card">
-          <div class="hero-card__inner">
-            <!-- 大头像：点击更换 -->
+      <!-- ==================== 1. 大理洱海实景个人横幅 ==================== -->
+      <header class="pf-banner">
+        <div class="pf-banner__bg" aria-hidden="true">
+          <img src="/scenes/dali-erhai.jpg" alt="" class="pf-banner__img" />
+          <div class="pf-banner__scrim"></div>
+        </div>
+
+        <div class="container pf-banner__inner">
+          <div class="pf-identity">
+            <!-- 唯一头像更换入口：头像右下角相机徽标 -->
             <button
-              class="hero-avatar"
+              class="pf-avatar"
               type="button"
               :aria-label="avatarUrl ? '更换头像' : '选择头像'"
               @click="openPicker"
             >
               <img v-if="avatarUrl" :src="avatarUrl" alt="当前头像" />
-              <span v-else class="hero-avatar__initial">{{ initial }}</span>
-              <span class="hero-avatar__edit" aria-hidden="true">
-                <TravelIcon name="camera" :size="15" />
+              <span v-else class="pf-avatar__initial">{{ initial }}</span>
+              <span class="pf-avatar__cam" aria-hidden="true">
+                <TravelIcon name="camera" :size="14" />
               </span>
             </button>
 
-            <div class="hero-body">
-              <h1 class="hero-name">
+            <div class="pf-id-body">
+              <h1 class="pf-name">
                 {{ displayName }}
-                <!-- 标出具体档次：超管可读写、普通管理员只读。
-                     只写「管理员」会让人误以为自己能改数据。 -->
-                <span v-if="isAdmin" class="hero-role">{{ adminRoleLabel }}</span>
+                <span v-if="isAdmin" class="pf-role">{{ adminRoleLabel }}</span>
               </h1>
-              <p class="hero-email">{{ user.userInfo?.email ?? '—' }}</p>
-
-              <!-- 关键数据：可点进对应页面 -->
-              <ul class="hero-stats" :class="{ 'is-loading': loadingFootprint }">
-                <li v-for="s in heroStats" :key="s.label">
-                  <component
-                    :is="s.to ? 'RouterLink' : 'div'"
-                    :to="s.to || undefined"
-                    class="hero-stat"
-                  >
-                    <b>{{ loadingFootprint ? '—' : s.value }}</b>
-                    <span>{{ s.label }}</span>
-                  </component>
-                </li>
-              </ul>
-            </div>
-
-            <!--
-              这里原先并列两个按钮：「继续对话」（去 /chat）与「查看行程」。
-              前者与导航栏的「进入规划」目标完全相同，属于重复入口 ——
-              个人主页的职责是回看自己的资料与成果，去规划应该走导航栏。
-              故只留「查看行程」，图标用 map 与导航栏「行程」一致
-              （此前误用了 route，那是「规划」的图标）。
-            -->
-            <div class="hero-cta">
-              <button class="btn btn-primary" @click="viewTrips">
-                <TravelIcon name="map" :size="16" />
-                查看行程
-              </button>
+              <p class="pf-email">{{ user.userInfo?.email ?? '—' }}</p>
+              <div class="pf-id-actions">
+                <RouterLink to="/itineraries" class="pf-banner-link">
+                  <TravelIcon name="map" :size="14" />
+                  查看我的行程
+                </RouterLink>
+                <span v-if="dirty" class="pf-unsaved-pill">有未保存资料</span>
+              </div>
             </div>
           </div>
-        </section>
 
-        <!-- ==================== 2. 下方左右分栏 ==================== -->
-        <div class="pf-grid">
-          <!-- ---------- 左：基本资料 ---------- -->
-          <section class="card pf-card">
-            <header class="pf-card__head">
-              <h2 class="pf-title">基本资料</h2>
-              <span v-if="dirty" class="pf-dirty">未保存</span>
-            </header>
+          <div class="pf-stats" :class="{ 'is-loading': loadingFootprint }">
+            <RouterLink to="/itineraries" class="pf-stat">
+              <b class="tabular-nums">{{ loadingFootprint ? '—' : footprint.itineraries }}</b>
+              <span>行程方案</span>
+            </RouterLink>
+            <RouterLink to="/chat" class="pf-stat">
+              <b class="tabular-nums">{{ loadingFootprint ? '—' : footprint.conversations }}</b>
+              <span>规划对话</span>
+            </RouterLink>
+            <button type="button" class="pf-stat" @click="activeTab = 'memories'">
+              <b class="tabular-nums">{{ loadingFootprint ? '—' : footprint.memories }}</b>
+              <span>AI 记忆</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
+      <!-- ==================== 2. 三 Tab 清晰分区 ==================== -->
+      <div class="container pf-body">
+        <div class="pf-tabs" role="tablist" aria-label="个人中心分区">
+          <button
+            type="button"
+            role="tab"
+            class="pf-tab"
+            :class="{ 'is-active': activeTab === 'profile' }"
+            :aria-selected="activeTab === 'profile'"
+            @click="activeTab = 'profile'"
+          >
+            <TravelIcon name="edit" :size="15" />
+            基本资料
+            <span v-if="dirty" class="pf-tab__dot" aria-label="有未保存更改"></span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="pf-tab"
+            :class="{ 'is-active': activeTab === 'memories' }"
+            :aria-selected="activeTab === 'memories'"
+            @click="activeTab = 'memories'"
+          >
+            <TravelIcon name="spark" :size="15" />
+            AI 长期记忆
+            <span v-if="!loadingFootprint" class="pf-tab__count tabular-nums">{{ footprint.memories }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="pf-tab"
+            :class="{ 'is-active': activeTab === 'security' }"
+            :aria-selected="activeTab === 'security'"
+            @click="activeTab = 'security'"
+          >
+            <TravelIcon name="shield" :size="15" />
+            账号与安全
+          </button>
+        </div>
+
+        <!-- Tab 1: 基本资料 -->
+        <section v-show="activeTab === 'profile'" class="card pf-panel" role="tabpanel">
+          <header class="pf-panel__head">
+            <div>
+              <h2>基本资料</h2>
+              <p>修改展示昵称或点击上方头像更换形象</p>
+            </div>
+            <span v-if="dirty" class="pf-dirty">未保存</span>
+          </header>
+
+          <div class="pf-form">
             <div class="field">
               <label for="pf-username">昵称</label>
               <input
@@ -424,52 +400,49 @@ onUnmounted(stopDeleteTimer)
                 placeholder="2-10 个字符"
                 @input="dirty = true"
               />
-              <p class="pf-counter">{{ username.length }} / 10</p>
+              <p class="pf-counter tabular-nums">{{ username.length }} / 10</p>
             </div>
 
             <div class="field">
-              <label for="pf-email">邮箱</label>
+              <label for="pf-email">登录邮箱</label>
               <input id="pf-email" class="input" :value="user.userInfo?.email ?? ''" disabled />
-              <p class="pf-tip">邮箱是账号标识，暂不支持修改</p>
-            </div>
-
-            <!-- 头像选择：顶部可点，这里也留一个入口，不必非得回到顶部 -->
-            <div class="field">
-              <label>头像</label>
-              <button class="avatar-trigger" type="button" @click="openPicker">
-                <img v-if="avatarUrl" :src="avatarUrl" alt="" class="avatar-trigger__img" />
-                <span v-else class="avatar-trigger__img avatar-trigger__img--empty">
-                  {{ initial }}
-                </span>
-                <span class="avatar-trigger__text">
-                  <b>更换头像</b>
-                  <i>{{ loadingAvatars ? '正在加载头像库…' : `共 ${avatars.length} 款可选` }}</i>
-                </span>
-                <TravelIcon name="arrow-right" :size="15" />
-              </button>
+              <p class="pf-tip">邮箱为账号唯一登录标识，暂不支持在线更改</p>
             </div>
 
             <div class="pf-actions">
-              <button v-if="dirty" class="btn btn-ghost btn--sm" @click="resetProfile">撤销</button>
+              <button v-if="dirty" class="btn btn-ghost btn--sm" type="button" @click="resetProfile">
+                撤销改动
+              </button>
               <button
-                class="btn btn-primary btn--block"
+                class="btn btn-primary"
+                type="button"
                 :disabled="savingProfile || !dirty"
                 @click="saveProfile"
               >
                 {{ savingProfile ? '保存中…' : dirty ? '保存资料' : '已是最新' }}
               </button>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <!-- ---------- 右：账号安全 + 会话与账号 ---------- -->
-          <section class="card pf-card">
-            <header class="pf-card__head">
-              <h2 class="pf-title">账号安全</h2>
+        <!-- Tab 2: AI 长期记忆（直接嵌入完整 MemoryPanel） -->
+        <section v-show="activeTab === 'memories'" class="pf-memory-wrap" role="tabpanel">
+          <MemoryPanel />
+        </section>
+
+        <!-- Tab 3: 账号与安全 -->
+        <section v-show="activeTab === 'security'" class="pf-sec-grid" role="tabpanel">
+          <div class="card pf-panel">
+            <header class="pf-panel__head">
+              <div>
+                <h2>修改密码</h2>
+                <p>定期更新密码，保护你的行程与偏好记忆</p>
+              </div>
             </header>
 
-            <div class="field">
-              <label for="pwd-current">当前密码</label>
-              <div class="pf-pwd">
+            <div class="pf-form">
+              <div class="field">
+                <label for="pwd-current">当前密码</label>
                 <input
                   id="pwd-current"
                   v-model="pwdForm.current"
@@ -478,133 +451,117 @@ onUnmounted(stopDeleteTimer)
                   autocomplete="current-password"
                 />
               </div>
-            </div>
 
-            <div class="field">
-              <label for="pwd-next">新密码</label>
-              <div class="pf-pwd">
+              <div class="field">
+                <label for="pwd-next">新密码</label>
+                <div class="pf-pwd">
+                  <input
+                    id="pwd-next"
+                    v-model="pwdForm.next"
+                    class="input"
+                    :type="showPwd ? 'text' : 'password'"
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="至少 8 位"
+                  />
+                  <button
+                    class="pf-pwd__eye"
+                    type="button"
+                    :aria-label="showPwd ? '隐藏密码' : '显示密码'"
+                    @click="showPwd = !showPwd"
+                  >
+                    <TravelIcon :name="showPwd ? 'eye-off' : 'eye'" :size="15" />
+                  </button>
+                </div>
+
+                <div v-if="pwdForm.next" class="pf-strength">
+                  <span class="pf-strength__bars">
+                    <i
+                      v-for="n in 4"
+                      :key="n"
+                      :class="[`lv-${pwdStrength.score}`, { on: n <= pwdStrength.score }]"
+                    ></i>
+                  </span>
+                  <span class="pf-strength__text">{{ pwdStrength.label }} · {{ pwdStrength.hint }}</span>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="pwd-confirm">确认新密码</label>
                 <input
-                  id="pwd-next"
-                  v-model="pwdForm.next"
+                  id="pwd-confirm"
+                  v-model="pwdForm.confirm"
                   class="input"
+                  :class="{ 'input--bad': pwdMismatch }"
                   :type="showPwd ? 'text' : 'password'"
                   minlength="8"
                   autocomplete="new-password"
-                  placeholder="至少 8 位"
                 />
-                <button
-                  class="pf-pwd__eye"
-                  type="button"
-                  :aria-label="showPwd ? '隐藏密码' : '显示密码'"
-                  @click="showPwd = !showPwd"
-                >
-                  <TravelIcon :name="showPwd ? 'eye-off' : 'eye'" :size="15" />
+                <p v-if="pwdMismatch" class="pf-error">两次输入的新密码不一致</p>
+              </div>
+
+              <p class="pf-notice">
+                <TravelIcon name="shield" :size="15" />
+                修改密码后所有设备都会退出登录，需要使用新密码重新登录。
+              </p>
+
+              <div class="pf-actions">
+                <button class="btn btn-primary" type="button" :disabled="!canSubmitPwd" @click="savePassword">
+                  {{ savingPwd ? '提交中…' : '更新密码' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card pf-panel">
+            <header class="pf-panel__head">
+              <div>
+                <h2>会话与账号</h2>
+                <p>管理当前设备登录状态或永久注销账号</p>
+              </div>
+            </header>
+
+            <div class="session-list">
+              <div class="session-item">
+                <div>
+                  <h3>退出当前登录</h3>
+                  <p>清除本地登录凭证，下次访问需重新输入账号密码。</p>
+                </div>
+                <button class="btn btn-ghost btn--sm" type="button" @click="handleLogout">
+                  <TravelIcon name="key" :size="15" />
+                  退出登录
                 </button>
               </div>
 
-              <!-- 强度提示：只在开始输入后出现，避免空表单就被警告 -->
-              <div v-if="pwdForm.next" class="pf-strength">
-                <span class="pf-strength__bars">
-                  <i
-                    v-for="n in 4"
-                    :key="n"
-                    :class="[`lv-${pwdStrength.score}`, { on: n <= pwdStrength.score }]"
-                  ></i>
-                </span>
-                <span class="pf-strength__text">
-                  {{ pwdStrength.label }} · {{ pwdStrength.hint }}
-                </span>
+              <div class="session-item session-item--danger">
+                <div>
+                  <h3>注销账号</h3>
+                  <p>永久删除所有会话记录、行程方案与 AI 偏好记忆，操作不可恢复。</p>
+                </div>
+                <button class="btn btn-danger btn--sm" type="button" @click="handleDeleteAccount">
+                  <TravelIcon name="alert" :size="15" />
+                  注销账号
+                </button>
               </div>
-            </div>
-
-            <div class="field">
-              <label for="pwd-confirm">确认新密码</label>
-              <input
-                id="pwd-confirm"
-                v-model="pwdForm.confirm"
-                class="input"
-                :class="{ 'input--bad': pwdMismatch }"
-                :type="showPwd ? 'text' : 'password'"
-                minlength="8"
-                autocomplete="new-password"
-              />
-              <p v-if="pwdMismatch" class="pf-error">两次输入的新密码不一致</p>
-            </div>
-
-            <!-- 提示显眼但不吓人：用信息色而非警告色 -->
-            <p class="pf-notice">
-              <TravelIcon name="shield" :size="15" />
-              修改密码后，所有设备都会退出登录，需要用新密码重新登录。
-            </p>
-
-            <div class="pf-actions">
-              <button class="btn btn-ink btn--block" :disabled="!canSubmitPwd" @click="savePassword">
-                {{ savingPwd ? '提交中…' : '修改密码' }}
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <!-- ==================== 2.5 通栏：会话与账号 ====================
-             从「账号安全」里拆出来单独成块：
-             退出与注销是账号级操作，和改密不是同一件事，
-             挤在一张卡片里会让危险按钮紧挨着日常操作，既不好看也容易误点。 -->
-        <section class="card session-card">
-          <header class="session-card__head">
-            <h2 class="pf-title">会话与账号</h2>
-            <span class="session-card__hint">这些操作会影响你的登录状态</span>
-          </header>
-
-          <div class="session-grid">
-            <!-- 退出登录：次要操作，描边样式 -->
-            <div class="session-item">
-              <div class="session-item__body">
-                <h3>退出登录</h3>
-                <p>退出后本地会清除登录凭证，下次需要重新输入密码。</p>
-              </div>
-              <button class="btn btn-ghost" @click="handleLogout">
-                <TravelIcon name="key" :size="15" />
-                退出登录
-              </button>
-            </div>
-
-            <!-- 注销账号：危险操作，红色并明确后果 -->
-            <div class="session-item session-item--danger">
-              <div class="session-item__body">
-                <h3>注销账号</h3>
-                <p>注销将永久删除全部会话与行程，无法恢复。</p>
-              </div>
-              <button class="btn btn-danger" @click="handleDeleteAccount">
-                <TravelIcon name="alert" :size="15" />
-                注销账号
-              </button>
             </div>
           </div>
         </section>
-
-        <!-- ==================== 3. 通栏：我的记忆 ==================== -->
-        <div class="pf-memory">
-          <MemoryPanel />
-        </div>
       </div>
     </main>
 
-    <!-- 返回顶部：资料页含表单、偏好、记忆面板等多个区块，长度可观 -->
     <BackToTop />
 
-    <!-- ==================== 注销账号弹窗 ====================
-         注销不可逆，必须有一道「证明你是本人」的关口。
-         用邮箱验证码而不是再输一次密码：在一张弹窗里收集密码观感更像钓鱼表单，
-         且与「修改密码」的语义混淆。验证码发到账号绑定邮箱，前端无需填邮箱。 -->
+    <!-- ==================== 注销账号弹窗 ==================== -->
     <Teleport to="body">
-      <div v-if="delOpen" class="del-mask" @click.self="closeDeleteModal">
-        <div class="del-box" role="dialog" aria-modal="true" aria-labelledby="del-title">
-          <header class="del-head">
-            <h3 id="del-title" class="del-title">注销账号</h3>
+      <template v-if="delOpen">
+        <div class="modal-backdrop" aria-hidden="true" @click="closeDeleteModal"></div>
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="del-title">
+          <header class="modal-head">
+            <h3 id="del-title">注销账号</h3>
             <button
-              class="del-close"
+              class="modal-close"
               type="button"
-              aria-label="关闭"
+              aria-label="关闭注销弹窗"
               :disabled="deleting"
               @click="closeDeleteModal"
             >
@@ -616,9 +573,7 @@ onUnmounted(stopDeleteTimer)
             注销将<strong>永久删除</strong>全部会话、行程与偏好记忆，无法恢复。
           </p>
           <p class="del-hint">
-            请输入发送到
-            <strong>{{ user.userInfo?.email ?? '你的邮箱' }}</strong>
-            的 6 位验证码以确认操作。
+            请输入发送到 <strong>{{ user.userInfo?.email ?? '你的邮箱' }}</strong> 的 6 位验证码以确认操作。
           </p>
 
           <div class="del-field">
@@ -635,7 +590,7 @@ onUnmounted(stopDeleteTimer)
               @keyup.enter="confirmDeleteAccount"
             />
             <button
-              class="btn btn-ghost del-send"
+              class="btn btn-ghost btn--sm"
               type="button"
               :disabled="delCountdown > 0 || delSending || deleting"
               @click="handleSendDeleteCode"
@@ -646,7 +601,7 @@ onUnmounted(stopDeleteTimer)
 
           <p v-if="delError" class="del-error" role="alert">{{ delError }}</p>
 
-          <footer class="del-foot">
+          <footer class="modal-foot">
             <button
               class="btn btn-danger btn--block"
               type="button"
@@ -657,96 +612,105 @@ onUnmounted(stopDeleteTimer)
             </button>
           </footer>
         </div>
-      </div>
+      </template>
     </Teleport>
 
     <!-- ==================== 头像选择弹窗 ==================== -->
-    <div v-if="pickerOpen" class="picker" @click.self="pickerOpen = false">
-      <div class="picker__panel" role="dialog" aria-label="选择头像">
-        <header class="picker__head">
-          <h3>选择头像</h3>
-          <button class="picker__close" aria-label="关闭" @click="pickerOpen = false">×</button>
-        </header>
-        <p class="picker__hint">选好后记得点「保存资料」，否则不会生效</p>
+    <Teleport to="body">
+      <template v-if="pickerOpen">
+        <div class="modal-backdrop" aria-hidden="true" @click="pickerOpen = false"></div>
+        <div class="modal-box modal-box--wide" role="dialog" aria-modal="true" aria-label="选择头像">
+          <header class="modal-head">
+            <h3>选择头像</h3>
+            <button class="modal-close" type="button" aria-label="关闭头像选择弹窗" @click="pickerOpen = false">
+              ×
+            </button>
+          </header>
+          <p class="picker-hint">选好后点基本资料页的「保存资料」即可生效</p>
 
-        <div class="picker__grid">
-          <button
-            v-for="a in avatars"
-            :key="a"
-            class="picker__opt"
-            :class="{ 'picker__opt--active': a === avatar }"
-            :aria-label="`选择头像 ${a}`"
-            type="button"
-            @click="chooseAvatar(a)"
-          >
-            <img :src="AVATAR_BASE_URL + a" :alt="a" loading="lazy" />
-            <span v-if="a === avatar" class="picker__check" aria-hidden="true">
-              <TravelIcon name="check" :size="12" />
-            </span>
-          </button>
+          <div class="picker-grid">
+            <button
+              v-for="a in avatars"
+              :key="a"
+              class="picker-opt"
+              :class="{ 'is-active': a === avatar }"
+              :aria-label="`选择头像 ${a}`"
+              type="button"
+              @click="chooseAvatar(a)"
+            >
+              <img :src="AVATAR_BASE_URL + a" :alt="a" loading="lazy" />
+              <span v-if="a === avatar" class="picker-check" aria-hidden="true">
+                <TravelIcon name="check" :size="12" />
+              </span>
+            </button>
+          </div>
         </div>
-
-        <footer class="picker__foot">
-          <button class="btn btn-ghost btn--sm" @click="pickerOpen = false">取消</button>
-          <button class="btn btn-primary btn--sm" @click="pickerOpen = false">完成</button>
-        </footer>
-      </div>
-    </div>
+      </template>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
-/* ==================== 1. 顶部沉浸区 ==================== */
-.hero-card {
+/* ==================== 1. 大理洱海实景个人横幅 ==================== */
+.pf-banner {
   position: relative;
+  color: #fff;
+  padding: 36px 0 60px;
   overflow: hidden;
-  border-radius: var(--r-l);
-  padding: 30px 32px;
-  margin-bottom: 22px;
-  /*
-   * 配色向首页靠齐。
-   *
-   * 原先这里是一条 1px 边框 + 投影，后来改成「浅蓝 → 浅粉」渐变 ——
-   * 粉色与中间的过渡色（#f4f0fd）叠起来整体偏紫，与首页的冷蓝体系打架。
-   * 现在与首页收尾区共用同一个 token --grad-wash：蓝 → 近白 → 极浅青，
-   * 全程冷色、无紫。中段落在近白上而不是某一端的彩色，所以看起来是
-   * 「浅底略微透蓝」而不是「一块颜色」，也就不发飘。
-   *
-   * 仍不加边框与阴影：顶部这块靠渐变自身与下方白卡片区分。
-   */
-  background: var(--grad-wash);
 }
-/*
- * 原 .hero-card__map（MapTexture 的绝对定位 + 右上角径向渐隐遮罩）已随元素移除。
- * MapTexture 组件本身仍被 ForgotView 使用，故保留组件文件不动。
- */
-
-.hero-card__inner {
+.pf-banner__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.pf-banner__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+  display: block;
+}
+.pf-banner__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 26, 41, 0.54) 0%,
+    rgba(14, 26, 41, 0.78) 100%
+  );
+}
+.pf-banner__inner {
   position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  z-index: 2;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 24px;
+  flex-wrap: wrap;
 }
 
-/* ---- 大头像（可点击更换）---- */
-.hero-avatar {
+.pf-identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.pf-avatar {
   position: relative;
-  width: 104px;
-  height: 104px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
   padding: 3px;
-  background: var(--grad);
-  box-shadow: 0 12px 30px var(--glow);
+  background: rgba(255, 255, 255, 0.85);
+  border: none;
   flex-shrink: 0;
-  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  transition: transform 0.22s;
 }
-.hero-avatar:hover { transform: translateY(-2px) scale(1.02); }
-.hero-avatar:active { transform: scale(0.99); }
-
-.hero-avatar img,
-.hero-avatar__initial {
+.pf-avatar:hover { transform: scale(1.03); }
+.pf-avatar img,
+.pf-avatar__initial {
   width: 100%;
   height: 100%;
   border-radius: 50%;
@@ -754,480 +718,379 @@ onUnmounted(stopDeleteTimer)
   display: grid;
   place-items: center;
   background: var(--panel);
-  font-family: var(--font-display);
-  font-size: 2.5rem;
-  font-weight: 800;
   color: var(--prim);
+  font-size: 2.1rem;
+  font-weight: 800;
 }
-
-/* 相机角标：暗示头像可点 */
-.hero-avatar__edit {
+.pf-avatar__cam {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 32px;
-  height: 32px;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--panel);
-  color: var(--prim);
-  border: 2px solid var(--panel);
-  box-shadow: var(--shadow-sm);
+  background: var(--prim);
+  color: #fff;
+  border: 2px solid #fff;
 }
 
-.hero-body { min-width: 0; }
-.hero-name {
+.pf-id-body { min-width: 0; }
+.pf-name {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 1.5rem;
+  font-size: 1.55rem;
   font-weight: 800;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
 }
-.hero-role {
-  font-size: 0.68rem;
+.pf-role {
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
   padding: 3px 9px;
-  border-radius: 6px;
-  background: var(--grad);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.pf-email {
+  margin-top: 4px;
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+.pf-id-actions {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pf-banner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  transition: background-color 0.18s;
+}
+.pf-banner-link:hover { background: rgba(255, 255, 255, 0.26); }
+.pf-unsaved-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.9);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.pf-stats {
+  display: flex;
+  gap: 12px;
+}
+.pf-stat {
+  min-width: 96px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  transition: background-color 0.18s, transform 0.18s;
+}
+.pf-stat:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-2px);
+}
+.pf-stat b { font-size: 1.4rem; font-weight: 800; line-height: 1.2; }
+.pf-stat span { font-size: 0.75rem; opacity: 0.85; }
+
+/* ==================== 2. 三 Tab 与内容区 ==================== */
+.pf-body {
+  position: relative;
+  z-index: 3;
+  margin-top: -26px;
+  padding-bottom: 64px;
+}
+
+.pf-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  margin-bottom: 22px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pf-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.18s, color 0.18s;
+}
+.pf-tab:hover { color: var(--text); }
+.pf-tab.is-active {
+  background: var(--prim);
   color: #fff;
 }
-.hero-email {
-  margin-top: 5px;
-  font-size: 0.85rem;
-  color: var(--text3);
-  font-family: var(--mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-  list-style: none;
-  padding: 0;
-}
-.hero-stat {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 7px 14px;
+.pf-tab__count {
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid var(--hairline);
-  backdrop-filter: blur(6px);
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.74rem;
 }
-a.hero-stat:hover {
-  transform: translateY(-1px);
-  border-color: var(--blue-300);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.12);
+.pf-tab:not(.is-active) .pf-tab__count {
+  background: var(--panel2);
+  color: var(--text3);
 }
-.hero-stat b {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: var(--text);
+.pf-tab__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
 }
-.hero-stat span { font-size: 0.76rem; color: var(--text2); }
-.hero-stats.is-loading .hero-stat b { color: var(--text3); }
 
-.hero-cta { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; }
-.hero-cta .btn { justify-content: center; white-space: nowrap; }
-
-/* ==================== 2. 左右分栏 ==================== */
-.pf-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 22px;
-  /* 不设 align-items: start —— 那会让每张卡片只按自身内容高度渲染，
-     两栏高度必然不等，视觉上就是「左右不均衡」。
-     默认的 stretch 让两张卡片撑满同一行高，高度自动对齐。 */
+.pf-panel {
+  padding: 24px 26px;
 }
-.pf-card {
-  padding: 26px 28px;
+.pf-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.pf-panel__head h2 { font-size: 1.08rem; font-weight: 750; }
+.pf-panel__head p { font-size: 0.82rem; color: var(--text3); margin-top: 3px; }
+.pf-dirty {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-600);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.pf-form {
+  max-width: 520px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-
-/* 卡片内的操作区固定在底部：配合 .pf-card 的 column 布局，
-   左右两栏的主按钮会落在同一水平线上，视线更整齐。 */
-.pf-actions { margin-top: auto; }
-
-.pf-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.pf-title { font-size: 1.12rem; font-weight: 700; }
-.pf-dirty {
-  font-size: 0.7rem;
-  font-weight: 650;
-  color: var(--gold-600);
-  background: var(--gold-soft);
-  padding: 3px 9px;
-  border-radius: 6px;
-}
-
-.pf-counter { font-size: 0.72rem; color: var(--text3); text-align: right; font-family: var(--mono); }
-.pf-tip { font-size: 0.74rem; color: var(--text3); line-height: 1.6; }
-.pf-error { font-size: 0.75rem; color: var(--danger); }
-
-/* ---- 头像触发条 ---- */
-.avatar-trigger {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: var(--r-s);
-  border: 1px solid var(--border);
-  background: var(--panel);
-  text-align: left;
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
-}
-.avatar-trigger:hover {
-  border-color: var(--blue-300);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.1);
-  transform: translateY(-1px);
-}
-.avatar-trigger__img {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 2px solid var(--blue-100);
-}
-.avatar-trigger__img--empty {
-  display: grid;
-  place-items: center;
-  background: var(--primary-soft);
-  color: var(--prim);
-  font-weight: 700;
-}
-.avatar-trigger__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.avatar-trigger__text b { font-size: 0.87rem; font-weight: 650; }
-.avatar-trigger__text i {
-  font-style: normal;
-  font-size: 0.74rem;
+.pf-counter, .pf-tip {
+  margin-top: 5px;
+  font-size: 0.76rem;
   color: var(--text3);
 }
-.avatar-trigger > :deep(svg) { margin-left: auto; color: var(--text3); flex-shrink: 0; }
+.pf-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
 
-.pf-actions { display: flex; gap: 10px; align-items: center; margin-top: auto; }
-
-/* ---- 密码 ---- */
-.pf-pwd { position: relative; display: flex; align-items: center; }
-.pf-pwd .input { padding-right: 42px; }
+/* 密码强度 */
+.pf-pwd { position: relative; }
+.pf-pwd .input { padding-right: 40px; }
 .pf-pwd__eye {
   position: absolute;
-  right: 6px;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 30px;
   height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text3);
   display: grid;
   place-items: center;
-  border-radius: 7px;
-  color: var(--text3);
-  transition: color 0.18s, background-color 0.18s;
 }
-.pf-pwd__eye:hover { color: var(--text); background: var(--surface-soft); }
-
-.input--bad { border-color: var(--danger); }
-
-.pf-strength { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
-.pf-strength__bars { display: flex; gap: 4px; flex-shrink: 0; }
+.pf-pwd__eye:hover { color: var(--text); }
+.pf-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.pf-strength__bars {
+  display: flex;
+  gap: 4px;
+  width: 88px;
+}
 .pf-strength__bars i {
-  width: 26px;
+  flex: 1;
   height: 4px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  transition: background-color 0.24s;
+  border-radius: 99px;
+  background: var(--border);
 }
-/*
- * 密码强度：四级必须用四种颜色 —— **颜色本身承载「强度」这个信息**，
- * 统一成一种蓝就等于把语义删掉了。
- *
- * 但中段（lv-3）原先用青色，在整页的冷蓝体系里显得杂。收进蓝系：
- *   弱=红（危险） → 中=金（提醒） → 强=蓝（正常，回归主色） → 很强=绿（通过）
- * 这样既保留了「一眼看出强弱」的能力，又让页面只多出红/金/绿三个
- * 语义色，而它们都有明确含义，不是装饰。
- */
 .pf-strength__bars i.on.lv-1 { background: var(--danger); }
-.pf-strength__bars i.on.lv-2 { background: var(--gold-500); }
-.pf-strength__bars i.on.lv-3 { background: var(--blue-500); }
+.pf-strength__bars i.on.lv-2 { background: #f59e0b; }
+.pf-strength__bars i.on.lv-3 { background: var(--prim); }
 .pf-strength__bars i.on.lv-4 { background: var(--success); }
-.pf-strength__text { font-size: 0.73rem; color: var(--text3); }
+.pf-strength__text { font-size: 0.76rem; color: var(--text3); }
+.pf-error { margin-top: 5px; font-size: 0.78rem; color: var(--danger); }
+.input--bad { border-color: var(--danger); }
 
 .pf-notice {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 11px 13px;
-  border-radius: var(--r-s);
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
   background: var(--primary-soft);
-  border: 1px solid var(--blue-100);
-  font-size: 0.79rem;
-  color: var(--blue-700);
-  line-height: 1.6;
+  color: var(--prim);
+  font-size: 0.8rem;
+  line-height: 1.55;
 }
-.pf-notice :deep(svg) { flex-shrink: 0; margin-top: 1px; }
+.pf-notice :deep(svg) { flex-shrink: 0; margin-top: 2px; }
 
-.pf-memory { margin-top: 22px; }
-
-/* ==================== 2.5 通栏：会话与账号 ==================== */
-.session-card { padding: 24px 28px; margin-top: 22px; }
-.session-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-.session-card__hint { font-size: 0.76rem; color: var(--text3); }
-
-/* 两项并排：退出为常规项，注销为危险项并带淡红底以示区分 */
-.session-grid {
+/* 账号与安全两栏 */
+.pf-sec-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .session-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 14px;
   padding: 16px 18px;
-  border-radius: var(--r-s);
-  border: 1px solid var(--border);
+  border-radius: 14px;
   background: var(--panel2);
-  transition: border-color 0.22s, box-shadow 0.22s;
+  border: 1px solid var(--border);
 }
-.session-item:hover { border-color: var(--blue-200); box-shadow: var(--shadow-sm); }
+.session-item h3 { font-size: 0.94rem; font-weight: 700; }
+.session-item p { font-size: 0.8rem; color: var(--text3); margin-top: 4px; line-height: 1.55; }
 .session-item--danger {
-  border-color: rgba(224, 82, 82, 0.22);
-  background: rgba(224, 82, 82, 0.04);
+  border-color: rgba(229, 72, 77, 0.26);
+  background: rgba(229, 72, 77, 0.04);
 }
-.session-item--danger:hover {
-  border-color: rgba(224, 82, 82, 0.4);
-  box-shadow: 0 8px 20px rgba(224, 82, 82, 0.1);
-}
+.session-item button { flex-shrink: 0; }
 
-.session-item__body { min-width: 0; }
-.session-item__body h3 { font-size: 0.92rem; font-weight: 700; margin-bottom: 4px; }
-.session-item__body p { font-size: 0.78rem; color: var(--text3); line-height: 1.55; }
-.session-item .btn { flex-shrink: 0; white-space: nowrap; }
-
-/* ==================== 头像弹窗 ==================== */
-.picker {
+/* ==================== 弹窗通用 ==================== */
+.modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(2px);
+  z-index: 90;
+  background: rgba(14, 26, 41, 0.56);
+  backdrop-filter: blur(4px);
 }
-.picker__panel {
-  width: min(520px, 100%);
-  max-height: 86vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--panel);
-  border-radius: var(--r-l);
+.modal-box {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 95;
+  width: min(440px, calc(100vw - 28px));
   padding: 22px 24px;
-  box-shadow: var(--shadow-lift);
-  animation: pickerIn 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-@keyframes pickerIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .picker__panel { animation: none; }
-}
-
-.picker__head { display: flex; align-items: center; justify-content: space-between; }
-.picker__head h3 { font-size: 1.05rem; font-weight: 700; }
-.picker__close {
-  border: none;
-  background: transparent;
-  font-size: 1.5rem;
-  line-height: 1;
-  color: var(--text3);
-  padding: 0 4px;
-}
-.picker__close:hover { color: var(--text); }
-.picker__hint { margin-top: 6px; font-size: 0.76rem; color: var(--text3); }
-
-.picker__grid {
-  margin: 16px 0;
-  padding: 2px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 10px;
-  overflow-y: auto;
-  flex: 1;
-}
-.picker__opt {
-  position: relative;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  padding: 0;
-  overflow: hidden;
-  background: var(--surface-soft);
-  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-.picker__opt img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
-.picker__opt:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
-.picker__opt--active {
-  border-color: var(--prim);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
-.picker__check {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--grad);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
-}
-.picker__foot { display: flex; justify-content: flex-end; gap: 10px; }
-
-/* ==================== 响应式 ==================== */
-@media (max-width: 900px) {
-  /* 顶部改为：头像与信息一行，按钮组占满一行 */
-  .hero-card__inner { grid-template-columns: auto minmax(0, 1fr); gap: 20px; }
-  .hero-cta { grid-column: 1 / -1; flex-direction: row; }
-  .hero-cta .btn { flex: 1; }
-}
-
-@media (max-width: 760px) {
-  .pf-grid { grid-template-columns: 1fr; gap: 18px; }
-  .pf-card { padding: 22px 20px; }
-  .hero-card { padding: 24px 20px; }
-  /* 单列后不必再撑高，避免卡片底部出现大片空白 */
-  .pf-actions { margin-top: 4px; }
-  .session-grid { grid-template-columns: 1fr; }
-  .session-card { padding: 20px; }
-}
-
-@media (max-width: 560px) {
-  .hero-card__inner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .hero-name { justify-content: center; }
-  .hero-stats { justify-content: center; }
-  .hero-cta { width: 100%; }
-  .picker__grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
-  /* 窄屏把说明与按钮改为上下排列，避免按钮被文字挤到换行 */
-  .session-item { flex-direction: column; align-items: stretch; gap: 14px; }
-  .session-item .btn { width: 100%; justify-content: center; }
-  /* 注销弹窗：输入框与「发送验证码」在窄屏改为上下排列 */
-  .del-field { flex-direction: column; align-items: stretch; }
-  .del-send { width: 100%; justify-content: center; }
-}
-
-/* ==================== 注销账号弹窗 ====================
-   视觉与 .picker（头像选择）保持一致：同一套遮罩、圆角与进场动画。
-   危险操作的红色只用在标题与底部按钮上，避免整张卡片通红。 */
-.del-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 90;                 /* 高于 picker(80)，两个弹窗不会同时开，但顺序上更安全 */
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(2px);
-}
-.del-box {
-  width: min(440px, 100%);
-  background: var(--panel);
   border-radius: var(--r-l);
-  padding: 22px 24px 20px;
-  box-shadow: var(--shadow-lift);
-  animation: pickerIn 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
 }
-@media (prefers-reduced-motion: reduce) {
-  .del-box { animation: none; }
-}
-
-.del-head {
+.modal-box--wide { width: min(520px, calc(100vw - 28px)); }
+.modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-bottom: 12px;
 }
-.del-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--danger, #d64545);
+.modal-head h3 { font-size: 1.08rem; font-weight: 750; }
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--text2);
+  font-size: 1.1rem;
+  display: grid;
+  place-items: center;
 }
-.del-close {
-  border: none;
-  background: transparent;
-  font-size: 1.5rem;
-  line-height: 1;
-  color: var(--ink-soft);
-  cursor: pointer;
-  padding: 0 4px;
-}
-.del-close:hover:not(:disabled) { color: var(--ink); }
-.del-close:disabled { opacity: 0.5; cursor: not-allowed; }
+.modal-close:hover { color: var(--text); border-color: var(--prim); }
+.modal-foot { margin-top: 18px; }
 
-.del-warn {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: var(--r-s, 10px);
-  background: rgba(214, 69, 69, 0.08);
-  color: var(--ink);
-  font-size: 0.9rem;
-  line-height: 1.6;
-}
-.del-warn strong { color: var(--danger, #d64545); }
+.del-warn { font-size: 0.88rem; color: var(--danger); line-height: 1.6; }
+.del-hint { margin-top: 8px; font-size: 0.84rem; color: var(--text2); line-height: 1.6; }
+.del-field { display: flex; gap: 10px; margin-top: 16px; }
+.del-input { flex: 1; }
+.del-error { margin-top: 8px; font-size: 0.8rem; color: var(--danger); }
 
-.del-hint {
-  margin-top: 12px;
-  font-size: 0.86rem;
-  color: var(--ink-soft);
-  line-height: 1.6;
+.picker-hint { font-size: 0.82rem; color: var(--text3); margin-bottom: 14px; }
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 2px;
 }
-.del-hint strong { color: var(--ink); }
-
-/* 输入框 + 发送按钮同一行：发送按钮贴在输入框右侧 */
-.del-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
+.picker-opt {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 3px;
+  border: 2px solid transparent;
+  background: var(--panel2);
+  overflow: hidden;
+  transition: transform 0.16s, border-color 0.16s;
 }
-.del-input {
-  flex: 1;
-  min-width: 0;
-  letter-spacing: 0.28em;      /* 验证码逐位分开，更好读也更好数 */
-  font-variant-numeric: tabular-nums;
-}
-.del-send {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.del-error {
-  margin-top: 10px;
-  font-size: 0.85rem;
-  color: var(--danger, #d64545);
+.picker-opt:hover { transform: scale(1.05); border-color: var(--blue-300); }
+.picker-opt.is-active { border-color: var(--prim); }
+.picker-opt img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.picker-check {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--prim);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--panel);
 }
 
-/* 底部红色注销按钮：拉满整行，是弹窗里唯一的实心危险按钮 */
-.del-foot { margin-top: 18px; }
+@media (max-width: 860px) {
+  .pf-sec-grid { grid-template-columns: 1fr; }
+  .pf-stats { width: 100%; }
+  .pf-stat { flex: 1; min-width: 0; }
+}
+@media (max-width: 600px) {
+  .pf-identity { flex-direction: column; align-items: flex-start; }
+  .session-item { flex-direction: column; align-items: flex-start; }
+}
 </style>

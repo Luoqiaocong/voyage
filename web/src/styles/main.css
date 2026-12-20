@@ -1,26 +1,22 @@
 /* ============================================================
-   Voyage AI · 设计系统（清爽冷调版）
-   配色：冷雾蓝灰底（远行）+ 清新旅行蓝（主色）+ 暖金（仅点缀）+ 深灰蓝文字
+   Voyage AI · 设计系统 v2（高对比旅行蓝 · 渐变克制 · 系统字体）
+   配色：清透冷灰底 #EEF3F8 + 纯色主蓝 #1D6FE0 + 深海军蓝正文 #12263D
+   渐变仅保留给每页唯一主 CTA（.btn-cta），其余控件回归纯色与细腻描边。
    ============================================================ */
 :root {
   color-scheme: light;
 
-  /* ---------- 主色：旅行蓝（冷调，主导全局） ----------
-     色调由「清新蓝」升级为更饱和、更有辨识度的旅行蓝，用于按钮、链接、
-     高亮与渐变起点。取值经对比度核算（配白字）：
-       blue-600 #2563EB  = 5.17:1  ✅ WCAG AA
-       blue-700 #1D4ED8  = 6.70:1  ✅ WCAG AA
-     顺带修掉一个既有问题：原 blue-600 #3182ce 配白字仅 4.03:1，不达 AA。 */
-  --blue-900: #0B1F4B;
-  --blue-800: #16308C;
-  --blue-700: #1D4ED8;
-  --blue-600: #2563EB;
-  --blue-500: #4F8BF5;
-  --blue-400: #7FA8F8;
-  --blue-300: #A9C5FA;
-  --blue-200: #CBDDFC;
-  --blue-100: #E4EDFE;
-  --blue-50: #F1F5FE;
+  /* ---------- 主色：纯色旅行蓝（高对比，克制耐看） ---------- */
+  --blue-900: #0b2a4a;
+  --blue-800: #143f7a;
+  --blue-700: #185fc4;
+  --blue-600: #1d6fe0;
+  --blue-500: #3b82f6;
+  --blue-400: #60a5fa;
+  --blue-300: #9fc3e8;
+  --blue-200: #c3d2e2;
+  --blue-100: #e8f1fc;
+  --blue-50: #f2f7fe;
 
   /* ---------- 青蓝（科技感辅助，用于渐变尾端） ---------- */
   --cyan-600: #0e91b8;
@@ -66,87 +62,75 @@
   --rose-400: #f472b6;
   --rose-soft: rgba(190, 24, 93, 0.1);
 
-  /* ---------- 中性：冷灰（无色偏，不打黄） ---------- */
-  --slate-50: #f7f9fc;
-  --slate-100: #f0f4f8;
-  --slate-200: #e4eaf1;
-  --slate-300: #cbd5e0;
-  --slate-400: #a0aec0;
-  --slate-500: #718096;
-  --slate-600: #4a5568;
-  --slate-700: #2d3748;
-  --slate-800: #1a202c;
-  --slate-900: #0f1621;
+  /* ---------- 中性：高对比冷灰蓝（文字更实，卡片描边更清晰） ---------- */
+  --slate-50: #eef3f8;
+  --slate-100: #e7eef6;
+  --slate-200: #dde7f1;
+  --slate-300: #c3d2e2;
+  --slate-400: #7d93ab;
+  --slate-500: #64798f;
+  --slate-600: #44586e;
+  --slate-700: #243b55;
+  --slate-800: #12263d;
+  --slate-900: #0b2a4a;
 
   /* ---------- 语义令牌 ---------- */
   --bg: var(--slate-50);
   --bg2: var(--slate-100);
   --panel: #ffffff;
-  --panel2: #f5f8fc;
+  --panel2: #f7fafd;
   --surface: #ffffff;
-  --surface-soft: var(--slate-100);
+  --surface-soft: #f7fafd;
 
-  --text: var(--slate-800);
-  --text2: var(--slate-600);
-  --text3: var(--slate-400);
-  --ink: var(--slate-800);
-  --ink-deep: var(--slate-900);
-  --ink-soft: var(--slate-600);
+  --text: #12263d;
+  --text2: #44586e;
+  --text3: #64798f;
+  --ink: #12263d;
+  --ink-deep: #0b2a4a;
+  --ink-soft: #44586e;
 
   --prim: var(--blue-600);
   --primary: var(--blue-600);
   --primary-deep: var(--blue-700);
-  --primary-soft: rgba(37, 99, 235, 0.09);
+  --primary-soft: #e8f1fc;
   --secondary: var(--cyan-500);
 
-  /* 主渐变：旅行蓝 → 青蓝（冷调，替代原橙色主导） */
+  /* 主渐变：仅用于每页唯一主 CTA（.btn-cta）与局部高亮 */
   --grad: linear-gradient(135deg, var(--blue-600), var(--cyan-500));
-  --grad-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.09), rgba(14, 165, 233, 0.09));
-  --grad-deep: linear-gradient(135deg, var(--blue-800), var(--blue-900));
-  --glow: rgba(37, 99, 235, 0.28);
-  /* 点缀渐变：仅在需要暖意的局部使用 */
+  --grad-soft: linear-gradient(135deg, rgba(29, 111, 224, 0.09), rgba(14, 165, 233, 0.09));
+  --grad-deep: linear-gradient(135deg, #0b2a4a, #143f7a);
+  --glow: rgba(29, 111, 224, 0.24);
   --grad-gold: linear-gradient(135deg, var(--gold-500), var(--gold-600));
 
-  /* ---------- 浅色「水洗」底：大块面板的留白底色 ----------
-     首页的收尾区与个人主页的顶部沉浸区共用同一条渐变。抽成 token 的原因：
-     这两块面积都很大，是整站「清爽感」的主要来源，必须**同一份**；
-     原先各写一份字面量，调色时改一处、漏一处，两边就会开始分叉。
-     方向 160deg、中段落在近白（#f8fafc）而不是某一端的彩色，
-     所以观感是「浅底略带蓝」而不是「一块颜色」—— 这是它不发飘的关键。 */
-  --grad-wash: linear-gradient(160deg, #eef4ff 0%, #f8fafc 52%, #eff9ff 100%);
+  --grad-wash: linear-gradient(160deg, #e8f1fc 0%, #f4f8fc 52%, #edf6fd 100%);
 
-  --success: var(--green-500);
+  --success: #067647;
   --warn: var(--gold-500);
-  --danger: #e05252;
+  --danger: #dc2626;
 
-  --border: rgba(26, 32, 44, 0.08);
-  --hairline: rgba(26, 32, 44, 0.06);
-  --line: rgba(26, 32, 44, 0.1);
-  /* 冷色阴影：带一点蓝，避免灰蒙蒙 */
-  --shadow: 0 10px 30px rgba(37, 99, 235, 0.07);
-  --shadow-sm: 0 1px 2px rgba(37, 99, 235, 0.05), 0 6px 18px rgba(37, 99, 235, 0.05);
+  --border: #c3d2e2;
+  --hairline: #dde7f1;
+  --line: #c3d2e2;
+  --shadow: 0 10px 28px rgba(11, 42, 74, 0.1), 0 2px 6px rgba(11, 42, 74, 0.05);
+  --shadow-sm: 0 4px 14px rgba(11, 42, 74, 0.07), 0 1px 3px rgba(11, 42, 74, 0.04);
   --shadow-md: var(--shadow);
-  --shadow-lift: 0 18px 44px rgba(37, 99, 235, 0.14);
-  --nav-bg: rgba(247, 249, 252, 0.82);
-  --bubble-ai: rgba(26, 32, 44, 0.04);
+  --shadow-lift: 0 20px 44px rgba(11, 42, 74, 0.15);
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --bubble-ai: rgba(11, 42, 74, 0.04);
 
   /* ---------- 形状与节奏 ---------- */
-  --r-s: 10px;
-  --r-m: 14px;
-  --r-l: 20px;
-  --radius: 14px;
-  --nav-h: 64px;
-  --t: 0.35s;
+  --r-s: 12px;
+  --r-m: 18px;
+  --r-l: 22px;
+  --radius: 18px;
+  --nav-h: 66px;
+  --t: 0.25s;
 
-  /* ---------- 字体 ----------
-     西文/数字用 Sora（几何感强，标题更有力量），中文回落系统优质字体。
-     为什么不引中文 Web 字体：思源黑体一类动辄 4~8MB，对一个以首屏速度
-     为卖点的落地页不划算；中文用系统字体在 Windows/macOS 上都已足够清晰。
-     如将来要统一中文字形，可自托管 MiSans 子集并放在 Sora 之前。 */
-  --font-display: "Sora", "HarmonyOS Sans SC", "MiSans", "PingFang SC", -apple-system,
-    BlinkMacSystemFont, "Segoe UI", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --sans: "Sora", "HarmonyOS Sans SC", "MiSans", -apple-system, BlinkMacSystemFont,
-    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* ---------- 系统无衬线字体栈（零外网阻塞，中英混排清晰稳定） ---------- */
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --display: var(--font-display);
@@ -155,42 +139,43 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0b1220;
-  --bg2: #101a2c;
-  --panel: #131f33;
-  --panel2: #18273d;
-  --surface: #131f33;
-  --surface-soft: #18273d;
+  --bg: #0e1a29;
+  --bg2: #122236;
+  --panel: #16283c;
+  --panel2: #122236;
+  --surface: #16283c;
+  --surface-soft: #1b3149;
 
-  --text: #e8eef6;
-  --text2: #9fb0c7;
-  --text3: #6b7f99;
-  --ink: #e8eef6;
-  --ink-deep: #ffffff;
-  --ink-soft: #9fb0c7;
+  --text: #e6eef7;
+  --text2: #b3c4d6;
+  --text3: #8fa6bc;
+  --ink: #e6eef7;
+  --ink-deep: #f2f7fc;
+  --ink-soft: #b3c4d6;
 
-  --prim: var(--blue-400);
-  --primary: var(--blue-500);
-  --primary-deep: var(--blue-300);
-  --primary-soft: rgba(107, 182, 234, 0.13);
+  --prim: #60a5fa;
+  --primary: #1d6fe0;
+  --primary-deep: #93c5fd;
+  --primary-soft: #1b3a5c;
   --secondary: var(--cyan-400);
 
-  --grad: linear-gradient(135deg, var(--blue-500), var(--cyan-400));
-  --grad-soft: linear-gradient(135deg, rgba(74, 158, 224, 0.14), rgba(56, 189, 248, 0.12));
-  --grad-deep: linear-gradient(135deg, #0f2c4d, #0b1220);
-  --glow: rgba(74, 158, 224, 0.3);
+  --grad: linear-gradient(135deg, #1d6fe0, #0ea5e9);
+  --grad-soft: linear-gradient(135deg, rgba(29, 111, 224, 0.16), rgba(14, 165, 233, 0.14));
+  --grad-deep: linear-gradient(135deg, #0b2a4a, #0e1a29);
+  --glow: rgba(29, 111, 224, 0.32);
+  --grad-wash: linear-gradient(160deg, #122236 0%, #0e1a29 55%, #132840 100%);
 
-  --success: var(--green-400);
-  --warn: var(--gold-400);
-  --danger: #f0736f;
+  --success: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
 
-  --border: rgba(255, 255, 255, 0.09);
-  --hairline: rgba(255, 255, 255, 0.06);
-  --line: rgba(255, 255, 255, 0.12);
-  --shadow: 0 10px 30px rgba(2, 8, 23, 0.5);
-  --shadow-sm: 0 1px 2px rgba(2, 8, 23, 0.4), 0 8px 22px rgba(2, 8, 23, 0.4);
-  --shadow-lift: 0 18px 44px rgba(2, 8, 23, 0.6);
-  --nav-bg: rgba(11, 18, 32, 0.78);
+  --border: #3d5875;
+  --hairline: #2c4258;
+  --line: #3d5875;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --shadow-lift: 0 20px 48px rgba(0, 0, 0, 0.52);
+  --nav-bg: rgba(18, 34, 54, 0.94);
   --bubble-ai: rgba(255, 255, 255, 0.05);
 }
 
@@ -210,27 +195,7 @@ body {
   transition: background-color var(--t), color var(--t);
 }
 
-/* 极淡冷色网格：地图纸质感，克制不抢戏 */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.55;
-  background-image:
-    linear-gradient(rgba(37, 99, 235, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(37, 99, 235, 0.035) 1px, transparent 1px);
-  background-size: 56px 56px, 56px 56px;
-  mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 72%);
-  -webkit-mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 72%);
-}
-
-:root[data-theme='dark'] body::before {
-  background-image:
-    linear-gradient(rgba(107, 182, 234, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(107, 182, 234, 0.035) 1px, transparent 1px);
-}
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
@@ -306,21 +271,25 @@ img, svg { display: block; max-width: 100%; }
 /* ---- 按钮 ---- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 11px 20px; border-radius: var(--r-s); border: 1.5px solid transparent;
-  font-size: 0.93rem; font-weight: 650; line-height: 1; white-space: nowrap;
-  transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s,
-    color 0.2s, border-color 0.2s, opacity 0.2s;
+  padding: 11px 22px; border-radius: 999px; border: 1.5px solid transparent;
+  font-size: 0.93rem; font-weight: 700; line-height: 1; white-space: nowrap;
+  transition: transform 0.18s, box-shadow 0.18s, background-color 0.18s,
+    color 0.18s, border-color 0.18s, opacity 0.18s;
 }
 .btn:active { transform: translateY(1px) scale(0.99); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
 
-.btn--sm { padding: 8px 15px; font-size: 0.84rem; border-radius: 9px; }
-.btn--lg { padding: 14px 28px; font-size: 0.98rem; border-radius: var(--r-m); }
+.btn--sm { padding: 8px 16px; font-size: 0.85rem; }
+.btn--lg { padding: 13px 26px; font-size: 0.98rem; }
 .btn--block { width: 100%; }
 
-/* 主按钮：清新蓝（冷调主导） */
-.btn-primary { background: var(--grad); color: #fff; box-shadow: 0 6px 18px var(--glow); }
-.btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 28px var(--glow); filter: saturate(1.08); }
+/* 常规主按钮：克制纯色旅行蓝 */
+.btn-primary { background: var(--blue-600); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--blue-700); transform: translateY(-1px); }
+
+/* 唯一主 CTA 按钮：每页仅核心行动点使用渐变 */
+.btn-cta { background: var(--grad); color: #fff; box-shadow: 0 8px 20px var(--glow); }
+.btn-cta:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 26px var(--glow); filter: saturate(1.06); }
 
 .btn-sea { background: var(--grad-deep); color: #fff; box-shadow: 0 6px 18px rgba(15, 44, 77, 0.24); }
 .btn-sea:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(15, 44, 77, 0.3); }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { canAccessAdmin, roleLabel } from '@/utils/role'
 import { useLogout } from '@/composables/useLogout'
@@ -7,8 +8,12 @@ import ThemeToggle from '@/components/ThemeToggle.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 
 const user = useUserStore()
+const route = useRoute()
 const open = ref(false)
 const scrolled = ref(false)
+
+/** 首页与对话页本身已有明确主 CTA，顶栏不再放重复的「进入规划」主按钮，避免同屏双主按钮打架 */
+const showTopPlanCta = computed(() => route.path === '/itineraries')
 
 /**
  * 导航项配置。
@@ -160,8 +165,14 @@ onUnmounted(() => {
       <div class="nav__actions">
         <ThemeToggle />
         <template v-if="user.isLoggedIn">
-          <RouterLink to="/chat" class="btn btn-primary btn--sm" @click="close">
-            进入规划
+          <RouterLink
+            v-if="showTopPlanCta"
+            to="/chat"
+            class="btn btn-cta btn--sm"
+            @click="close"
+          >
+            <TravelIcon name="plus" :size="14" />
+            新建行程
           </RouterLink>
 
           <!--
