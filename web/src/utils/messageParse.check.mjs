@@ -125,6 +125,16 @@ console.log('\n=== toSpans ===')
 const sp = toSpans('前**中**后')
 check('粗体切片正确', sp.length === 3 && sp[1].bold && sp[1].text === '中')
 
+console.log('\n=== 引用块与行内富文本 ===')
+const bq = parseMessage('北京冬天日照短。\n\n> 📌 预约提醒：故宫需提前 **7 天**预约\n\n> 这是一句普通引用\n\n户外**黄金时段 11:00–15:00**最暖和，详见[官网](https://example.com/a)，代码 `G78`。')
+check('引用提醒归入提示块且不露 >', bq.some((b) => b.kind === 'tip' && !b.text.includes('>')), kinds(bq))
+check('普通引用成 quote 块', bq.some((b) => b.kind === 'quote'), kinds(bq))
+const paraSpans = toSpans(bq.find((b) => b.kind === 'para' && b.text.includes('黄金时段'))?.text ?? '')
+check('段落内粗体可切分', paraSpans.some((x) => x.bold && x.text.includes('黄金时段')))
+check('链接只认 http/https', toSpans('[x](javascript:alert(1))').every((x) => !x.href) && toSpans('[官网](https://example.com)')[0].href === 'https://example.com')
+check('行内代码可切分', paraSpans.some((x) => x.code && x.text === 'G78'))
+
 console.log(`\n${'='.repeat(52)}\n解析器验证: ${pass} 通过 / ${fail} 失败\n${'='.repeat(52)}`)
+
 process.exit(fail > 0 ? 1 : 0)
 

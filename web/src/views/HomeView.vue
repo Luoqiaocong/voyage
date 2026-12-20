@@ -22,10 +22,30 @@ const PLACEHOLDER_SAMPLES = [
   '西安 4 天，想拍古建筑，避开人挤人'
 ]
 
+/*
+ * 入场打字机只在首次访问播放：标题已是静态呈现，剩下的逐字动效只有
+ * 输入框占位轮换。老用户每次回来都看它逐字打一遍是噪音，
+ * 故用 localStorage 标记，第二次起直接静态显示第一条示例。
+ */
+const HERO_SEEN_KEY = 'voyage:home-hero-seen'
+let heroSeenBefore = false
+try {
+  heroSeenBefore = localStorage.getItem(HERO_SEEN_KEY) === '1'
+} catch {
+  heroSeenBefore = false
+}
 const ph = useRotatingPlaceholder(PLACEHOLDER_SAMPLES, {
-  charMs: 80,
-  holdMs: 2100,
-  eraseMs: 30
+  charMs: 55,
+  holdMs: 2400,
+  eraseMs: 24,
+  animate: !heroSeenBefore
+})
+onMounted(() => {
+  try {
+    localStorage.setItem(HERO_SEEN_KEY, '1')
+  } catch {
+    /* 隐私模式下写不进去也无妨，下次再播一次而已 */
+  }
 })
 
 const draft = ref('')

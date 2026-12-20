@@ -691,9 +691,9 @@ function handleThirdParty() {
 
         <p class="auth__legal">
           继续即表示同意
-          <a href="#" @click.prevent>服务条款</a>
+          <RouterLink to="/terms">服务条款</RouterLink>
           与
-          <a href="#" @click.prevent>隐私政策</a>
+          <RouterLink to="/privacy">隐私政策</RouterLink>
         </p>
       </div>
     </section>

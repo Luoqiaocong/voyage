@@ -21,6 +21,7 @@ export type BlockKind =
   | 'itinerary'
   | 'para'
   | 'tip'
+  | 'quote'
   | 'divider'
   | 'table'
 
@@ -126,15 +127,15 @@ export function splitItem(raw: string): ListItem {
   }
 
   const bold = s.match(/^\*\*(.+?)\*\*\s*[:：]\s*(.+)$/s)
-  if (bold) return { title: stripInline(bold[1]), desc: stripInline(bold[2]), icon }
+  if (bold) return { title: stripInline(bold[1]), desc: bold[2].trim(), icon }
 
   const onlyBold = s.match(/^\*\*(.+?)\*\*\s*$/)
   if (onlyBold) return { title: stripInline(onlyBold[1]), desc: '', icon }
 
   const colon = s.match(/^([^：:]{2,24})\s*[:：]\s*(.+)$/s)
-  if (colon) return { title: stripInline(colon[1]), desc: stripInline(colon[2]), icon }
+  if (colon) return { title: stripInline(colon[1]), desc: colon[2].trim(), icon }
 
-  return { title: '', desc: stripInline(s), icon }
+  return { title: '', desc: s.trim(), icon }
 }
 
 /** 一批列表项是否构成行程（含天数或时段，且条目不少于 2 条） */
@@ -208,9 +209,11 @@ export function parseMessage(src: string): Block[] {
     if (!t) return
     if (TIP_LEAD.test(t)) {
       const lead = t.match(TIP_LEAD)?.[0] ?? ''
-      blocks.push({ kind: 'tip', text: stripInline(t.slice(lead.length)) })
+      // 保留行内标记（**粗体**/链接/代码），由渲染层 toSpans 切分；
+      // 在这里 stripInline 会把粗体语义一起抹掉，段落里就永远没有加粗。
+      blocks.push({ kind: 'tip', text: t.slice(lead.length).replace(/^[：:]\s*/, '').trim() })
     } else {
-      blocks.push({ kind: 'para', text: stripInline(t) })
+      blocks.push({ kind: 'para', text: t })
     }
   }
 
@@ -321,6 +324,30 @@ export function parseMessage(src: string): Block[] {
       continue
     }
 
+    // ---- 引用块：> 开头的连续行 ----
+    // 模型常用「> 📌 预约提醒：…」给重点提醒。原先不认引用，
+    // 「>」原样露出在正文里，看起来像 markdown 源码没渲染。
+    if (/^\s*>\s?/.test(line)) {
+      flushList()
+      flushPara()
+      const quoted: string[] = []
+      let j = i
+      while (j < lines.length && /^\s*>\s?/.test(lines[j])) {
+        quoted.push(lines[j].replace(/^\s*>\s?/, '').trim())
+        j++
+      }
+      const text = quoted.filter(Boolean).join(' ')
+      // 带提醒语义的引用归入提示块（金色），其余作普通引用（左边线）
+      if (TIP_LEAD.test(text) || /^[📌⚠️💡]/.test(text)) {
+        const lead = text.match(TIP_LEAD)?.[0] ?? ''
+        blocks.push({ kind: 'tip', text: text.slice(lead.length).replace(/^[：:]\s*/, '').trim() })
+      } else if (text) {
+        blocks.push({ kind: 'quote', text })
+      }
+      i = j - 1
+      continue
+    }
+
     // ---- 列表项 ----
     const li = line.match(/^\s*(?:[-*+]|\d+[.、])\s+(.*)$/)
     if (li) {
@@ -346,20 +373,26 @@ export function parseMessage(src: string): Block[] {
   return blocks
 }
 
-/** 行内粗体切片，用于渲染富文本 */
+/** 行内富文本切片：粗体 / 链接 / 行内代码，用于渲染富文本 */
 export interface Span {
   bold: boolean
   text: string
+  /** 链接地址；只接受 http/https，其余协议一律当纯文本（防 javascript: 注入） */
+  href?: string
+  /** 行内代码 */
+  code?: boolean
 }
 
 export function toSpans(s: string): Span[] {
   const out: Span[] = []
-  const re = /\*\*(.+?)\*\*/g
+  const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|`([^`]+)`/g
   let last = 0
   let m: RegExpExecArray | null
   while ((m = re.exec(s))) {
     if (m.index > last) out.push({ bold: false, text: s.slice(last, m.index) })
-    out.push({ bold: true, text: m[1] })
+    if (m[1] !== undefined) out.push({ bold: true, text: stripInline(m[1]) })
+    else if (m[2] !== undefined) out.push({ bold: false, text: m[2], href: m[3] })
+    else out.push({ bold: false, text: m[4], code: true })
     last = m.index + m[0].length
   }
   if (last < s.length) out.push({ bold: false, text: s.slice(last) })

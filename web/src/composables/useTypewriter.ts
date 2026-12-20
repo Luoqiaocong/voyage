@@ -94,14 +94,14 @@ export function useTypewriter(
  */
 export function useRotatingPlaceholder(
   samples: string[],
-  options: { charMs?: number; holdMs?: number; eraseMs?: number } = {}
+  options: { charMs?: number; holdMs?: number; eraseMs?: number; animate?: boolean } = {}
 ): { text: Ref<string>; caretVisible: Ref<boolean> } {
   const { charMs = 85, holdMs = 1800, eraseMs = 34 } = options
 
   const text = ref('')
   const caretVisible = ref(true)
 
-  if (prefersReducedMotion() || samples.length === 0) {
+  if (prefersReducedMotion() || samples.length === 0 || options.animate === false) {
     // 降级：直接显示第一条，不做轮换（也不显示光标，避免暗示「正在打字」）
     text.value = samples[0] ?? ''
     caretVisible.value = false

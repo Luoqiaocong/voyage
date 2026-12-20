@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { canAccessAdmin, roleLabel } from '@/utils/role'
@@ -71,6 +71,16 @@ const avatarUrl = computed(() => {
   const a = user.userInfo?.avatar
   return a ? `${AVATAR_BASE}${a}` : ''
 })
+
+/*
+ * 头像加载失败兜底：头像在自建图床域名下，DNS/证书出问题时整站头像会破图
+ * （2026-12 实测发生过）。失败就切回昵称首字占位，地址变化时重置再试。
+ */
+const avatarBroken = ref(false)
+watch(avatarUrl, () => {
+  avatarBroken.value = false
+})
+const showAvatarImg = computed(() => Boolean(avatarUrl.value) && !avatarBroken.value)
 
 /** 无头像时用昵称/邮箱首字母兜底，避免菜单入口是个空白圆 */
 const initial = computed(() => {
@@ -191,8 +201,9 @@ onUnmounted(() => {
               @click="menuOpen = !menuOpen"
             >
               <img
-                v-if="avatarUrl"
+                v-if="showAvatarImg"
                 class="usermenu__avatar"
+                @error="avatarBroken = true"
                 :src="avatarUrl"
                 alt=""
               />
@@ -210,7 +221,7 @@ onUnmounted(() => {
               <div v-if="menuOpen" class="usermenu__panel" role="menu">
                 <!-- 信息区：浅底 + 大一圈的头像，与操作项形成明确层次 -->
                 <div class="usermenu__head">
-                  <img v-if="avatarUrl" class="usermenu__head-avatar" :src="avatarUrl" alt="" />
+                  <img v-if="showAvatarImg" class="usermenu__head-avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
                   <span v-else class="usermenu__head-avatar usermenu__avatar--initial">
                     {{ initial }}
                   </span>
@@ -345,7 +356,7 @@ onUnmounted(() => {
             <!-- 结构与桌面端保持一致，只是把「图标容器」在窄屏省掉 -->
             <div v-if="menuOpen" class="nav__mobile-menu" role="menu">
               <div class="usermenu__head">
-                <img v-if="avatarUrl" class="usermenu__head-avatar" :src="avatarUrl" alt="" />
+                <img v-if="showAvatarImg" class="usermenu__head-avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
                 <span v-else class="usermenu__head-avatar usermenu__avatar--initial">
                   {{ initial }}
                 </span>
@@ -676,7 +687,8 @@ onUnmounted(() => {
   z-index: 70;
   top: calc(100% + 10px);
   right: 0;
-  width: 268px;
+  width: 300px;
+  max-width: calc(100vw - 24px);
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -697,8 +709,9 @@ onUnmounted(() => {
   gap: 11px;
   padding: 13px 12px 14px;
   border-radius: 10px 10px 0 0;
-  /* 用主色极淡的渐变当「封面」，与下方纯白操作区自然分层 */
-  background: linear-gradient(180deg, #f8fafc, #ffffff);
+  /* 用主色极淡的渐变当「封面」，与下方操作区自然分层；
+     必须走变量：写死浅色渐变时深色主题下昵称/邮箱是白字压白底，看不见 */
+  background: linear-gradient(180deg, var(--panel2), var(--panel));
   border-bottom: 1px solid var(--hairline);
   margin-bottom: 6px;
 }
@@ -731,9 +744,9 @@ onUnmounted(() => {
   margin-top: 3px;
   font-size: 0.73rem;
   color: var(--text3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* 邮箱要能看全：允许在任意位置断行，而不是截断成前半截 */
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 
 /* 角色标识：只有管理员才渲染，普通用户挂个「普通用户」标签没有信息量 */

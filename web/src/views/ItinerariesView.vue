@@ -815,6 +815,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   min-width: 0;
+  /* 日期/路线不许在中间断行，整段换到下一行 */
+  white-space: nowrap;
 }
 .trip__meta :deep(svg) { color: var(--text3); flex-shrink: 0; }
 
@@ -836,6 +838,7 @@ onUnmounted(() => {
   gap: 10px;
 }
 .trip__budget {
+  white-space: nowrap;
   font-size: 1.02rem;
   font-weight: 700;
   color: var(--text);
@@ -847,6 +850,9 @@ onUnmounted(() => {
   margin-right: 3px;
 }
 .trip__go {
+  /* 「查看详情」不许被挤成两行 */
+  white-space: nowrap;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;

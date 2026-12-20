@@ -43,7 +43,11 @@ const messages = ref<RdMsg[]>([])
 /** 更早的历史是否被截断（后端按轮次分页），用于给出提示 */
 const historyTruncated = ref(false)
 const input = ref('')
-const loadingList = ref(false)
+/*
+ * 初始即 true：挂载后立刻 loadConversations()，初始 false 会让侧栏
+ * 第一帧闪「还没有出行计划」空状态，主区闪新会话空态。
+ */
+const loadingList = ref(true)
 const streaming = ref(false)
 
 const activeConversation = computed(
@@ -868,7 +872,16 @@ const quickPrompts = computed(() => {
   // 只用当前会话的消息做判断：别的会话聊过什么与本轮无关
   const text = messages.value.map((m) => m.content).join('\n')
   const contextual = suggestFromContext(text)
-  return contextual.length ? contextual : QUICK_PROMPTS
+  if (contextual.length) return contextual
+  /*
+   * 已有对话但认不出目的地/话题时，给通用追问，绝不能回退到带具体城市的
+   * 默认示例 —— 那会出现「聊着北京却推昆明/成都问题」的矛盾推荐。
+   * 带城市的默认示例只用于完全没聊过的新会话。
+   */
+  if (messages.value.length) {
+    return ['预算大概需要多少？', '能不能再紧凑一点？', '有哪些必吃的本地菜？']
+  }
+  return QUICK_PROMPTS
 })
 
 /** 把工具事件合并进当前时间线：result 会回填到同名且仍在运行的步骤 */
@@ -1271,7 +1284,15 @@ watch(streaming, (v) => {
           点「新会话」时 activeId 同样为空，但那时用户是要开始打字，
           不该再看到 logo 与引导卡（否则就像点了没反应）。
         -->
-        <div v-if="shouldShowWelcome" class="chat-empty">
+        <!-- 启动骨架：会话列表/历史还没回来时先占位，不闪新会话空状态 -->
+        <div v-if="!listLoaded" class="chat-boot" aria-label="正在加载会话">
+          <span class="skel skel--line"></span>
+          <span class="skel skel--line"></span>
+          <span class="skel skel--line"></span>
+          <p class="chat-boot__hint">正在打开你的会话…</p>
+        </div>
+
+        <div v-else-if="shouldShowWelcome" class="chat-empty">
           <button
             class="side-toggle chat-empty__toggle"
             type="button"
@@ -1811,6 +1832,15 @@ watch(streaming, (v) => {
   background-size: 400% 100%;
   animation: skelShine 1.4s ease infinite;
 }
+.chat-boot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 36px clamp(20px, 6vw, 72px);
+}
+.chat-boot .skel--line { height: 18px; }
+.chat-boot__hint { font-size: 0.85rem; color: var(--text3); }
 .skel--line:nth-child(2) { width: 78%; }
 .skel--line:nth-child(3) { width: 60%; }
 @keyframes skelShine {

@@ -6,6 +6,7 @@
  * 拆开的原因：解析是这里的主要复杂度，留在 SFC 里就无法独立验证。
  */
 import { computed } from 'vue'
+import SpanText from '@/components/SpanText.vue'
 import {
   parseMessage,
   toSpans,
@@ -46,12 +47,17 @@ interface ViewDay {
  * 模板表达式中，组件每次重渲染都会逐块重跑（表格有几十个单元格时尤其
  * 明显）。放进 computed 后由 Vue 缓存，同一份 text 只算一次。
  */
+interface ViewListItem extends Omit<ListItem, 'desc'> {
+  descSpans: Span[]
+}
+
 type ViewBlock =
   | { kind: 'heading'; level: number; text: string }
   | { kind: 'divider' }
-  | { kind: 'tip'; text: string }
+  | { kind: 'tip'; spans: Span[] }
+  | { kind: 'quote'; spans: Span[] }
   | { kind: 'para'; spans: Span[] }
-  | { kind: 'list'; items: ListItem[] }
+  | { kind: 'list'; items: ViewListItem[] }
   | { kind: 'table'; table: ViewTable }
   | { kind: 'itinerary'; days: ViewDay[] }
 
@@ -96,9 +102,14 @@ const view = computed<ViewBlock[]>(() =>
       }
     }
     if (b.kind === 'para') return { kind: 'para', spans: toSpans(b.text) }
-    if (b.kind === 'list') return { kind: 'list', items: b.items ?? [] }
+    if (b.kind === 'list')
+      return {
+        kind: 'list',
+        items: (b.items ?? []).map((it) => ({ ...it, descSpans: toSpans(it.desc) }))
+      }
     if (b.kind === 'heading') return { kind: 'heading', level: b.level ?? 2, text: b.text }
-    if (b.kind === 'tip') return { kind: 'tip', text: b.text }
+    if (b.kind === 'tip') return { kind: 'tip', spans: toSpans(b.text) }
+    if (b.kind === 'quote') return { kind: 'quote', spans: toSpans(b.text) }
     return { kind: 'divider' }
   })
 )
@@ -118,8 +129,13 @@ const view = computed<ViewBlock[]>(() =>
       <!-- 提示块 -->
       <aside v-else-if="b.kind === 'tip'" class="mb__tip">
         <span class="mb__tip-icon" aria-hidden="true">💡</span>
-        <p>{{ b.text }}</p>
+        <p><SpanText :spans="b.spans" /></p>
       </aside>
+
+      <!-- 普通引用 -->
+      <blockquote v-else-if="b.kind === 'quote'" class="mb__quote">
+        <SpanText :spans="b.spans" />
+      </blockquote>
 
       <!--
         表格：车次、票价、天气这类多列信息的正确形态。
@@ -132,11 +148,7 @@ const view = computed<ViewBlock[]>(() =>
           <thead>
             <tr>
               <th v-for="(h, hi) in b.table.headers" :key="hi">
-                <span
-                  v-for="(sp, si) in h"
-                  :key="si"
-                  :class="{ 'mb__b': sp.bold }"
-                >{{ sp.text }}</span>
+                <SpanText :spans="h" />
               </th>
             </tr>
           </thead>
@@ -147,11 +159,7 @@ const view = computed<ViewBlock[]>(() =>
                 :key="ci"
                 :class="{ 'mb__table-first': ci === 0 }"
               >
-                <span
-                  v-for="(sp, si) in cell"
-                  :key="si"
-                  :class="{ 'mb__b': sp.bold }"
-                >{{ sp.text }}</span>
+                <SpanText :spans="cell" />
               </td>
             </tr>
           </tbody>
@@ -198,20 +206,15 @@ const view = computed<ViewBlock[]>(() =>
           <span v-else class="mb__item-dot" aria-hidden="true"></span>
           <span class="mb__item-body">
             <b v-if="it.title">{{ it.title }}</b>
-            <span v-if="it.desc" class="mb__item-desc">
-              <template v-if="it.title">：</template>{{ it.desc }}
+            <span v-if="it.descSpans.some((sp) => sp.text)" class="mb__item-desc">
+              <template v-if="it.title">：</template><SpanText :spans="it.descSpans" />
             </span>
           </span>
         </li>
       </ul>
 
       <!-- 普通段落（支持行内粗体） -->
-      <p v-else class="mb__p">
-        <template v-for="(s, si) in b.spans" :key="si">
-          <b v-if="s.bold">{{ s.text }}</b>
-          <template v-else>{{ s.text }}</template>
-        </template>
-      </p>
+      <p v-else class="mb__p"><SpanText :spans="b.spans" /></p>
 
       <!--
         流式光标只在末块是**段落**时显示。
@@ -269,9 +272,15 @@ const view = computed<ViewBlock[]>(() =>
   margin: 0;
   white-space: pre-wrap;
 }
-.mb__p b {
-  font-weight: 700;
-  color: var(--blue-700);
+.mb__quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--blue-300);
+  border-radius: 0 10px 10px 0;
+  background: var(--panel2);
+  color: var(--text2);
+  font-size: 0.92rem;
+  line-height: 1.7;
 }
 
 /* 流式光标：贴着最后一个字，随文字增长自然右移 */
@@ -350,9 +359,9 @@ const view = computed<ViewBlock[]>(() =>
 .mb__item-body {
   min-width: 0;
 }
-.mb__item-body b {
+.mb__item-body > b {
   font-weight: 700;
-  color: var(--blue-700);
+  color: var(--primary-deep);
 }
 .mb__item-desc {
   color: var(--text2);
@@ -436,9 +445,6 @@ const view = computed<ViewBlock[]>(() =>
   color: var(--ink-deep);
 }
 
-/* 行内 **粗体** */
-.mb__b { font-weight: 650; }
-
 .mb__days {
   list-style: none;
   margin: 0;
@@ -488,7 +494,7 @@ const view = computed<ViewBlock[]>(() =>
   font-style: normal;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--blue-700);
+  color: var(--primary-deep);
   letter-spacing: 0.02em;
 }
 .mb__slot-item {

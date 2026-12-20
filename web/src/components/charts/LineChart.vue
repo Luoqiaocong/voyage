@@ -92,6 +92,11 @@ const yTicks = computed(() => {
 function compact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
+  /*
+   * 小数值保留一位小数：最大值 1 时三档刻度是 0 / 0.5 / 1，
+   * 四舍五入后变成「1, 1, 0」重复刻度（缓存命中率全低时实测出现）。
+   */
+  if (n > 0 && n < 10 && !Number.isInteger(n)) return n.toFixed(1)
   return String(Math.round(n))
 }
 

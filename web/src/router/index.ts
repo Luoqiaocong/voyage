@@ -36,7 +36,12 @@ const router = createRouter({
       ]
     },
 
-    { path: '/:pathMatch(.*)*', redirect: '/' }
+    // 服务条款 / 隐私政策：登录页脚注链接的落点，公开可读
+    { path: '/terms', name: 'terms', component: () => import('@/views/LegalView.vue'), meta: { kind: 'terms' } },
+    { path: '/privacy', name: 'privacy', component: () => import('@/views/LegalView.vue'), meta: { kind: 'privacy' } },
+
+    // 未知路由给明确 404 页，不再静默跳首页让用户困惑
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') }
   ],
   scrollBehavior(to) {
     if (to.hash) return { el: to.hash, behavior: 'smooth' }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/AppNavbar.vue'
 import BackToTop from '@/components/BackToTop.vue'
@@ -80,6 +80,20 @@ onMounted(async () => {
 })
 
 const avatarUrl = computed(() => (avatar.value ? AVATAR_BASE_URL + avatar.value : ''))
+
+/*
+ * 头像加载失败兜底：头像在自建图床域名下，DNS 出问题时整站破图
+ * （2026-12 实测）。失败切昵称首字占位，alt 置空避免文字溢出圆形边框；
+ * 头像库里单张失败则隐藏该图、只留按钮底色，同样不露文件名 alt。
+ */
+const avatarBroken = ref(false)
+watch(avatarUrl, () => {
+  avatarBroken.value = false
+})
+const brokenPickerAvatars = ref<Set<string>>(new Set())
+function onPickerAvatarError(a: string) {
+  brokenPickerAvatars.value = new Set(brokenPickerAvatars.value).add(a)
+}
 const displayName = computed(
   () => user.userInfo?.username || user.userInfo?.email?.split('@')[0] || '旅行者'
 )
@@ -297,7 +311,7 @@ onUnmounted(() => {
               :aria-label="avatarUrl ? '更换头像' : '选择头像'"
               @click="openPicker"
             >
-              <img v-if="avatarUrl" :src="avatarUrl" alt="当前头像" />
+              <img v-if="avatarUrl && !avatarBroken" :src="avatarUrl" alt="" @error="avatarBroken = true" />
               <span v-else class="pf-avatar__initial">{{ initial }}</span>
               <span class="pf-avatar__cam" aria-hidden="true">
                 <TravelIcon name="camera" :size="14" />
@@ -322,15 +336,24 @@ onUnmounted(() => {
 
           <div class="pf-stats" :class="{ 'is-loading': loadingFootprint }">
             <RouterLink to="/itineraries" class="pf-stat">
-              <b class="tabular-nums">{{ loadingFootprint ? '—' : footprint.itineraries }}</b>
+              <b class="tabular-nums">
+              <span v-if="loadingFootprint" class="pf-stat__skel" aria-label="加载中"></span>
+              <template v-else>{{ footprint.itineraries }}</template>
+            </b>
               <span>行程方案</span>
             </RouterLink>
             <RouterLink to="/chat" class="pf-stat">
-              <b class="tabular-nums">{{ loadingFootprint ? '—' : footprint.conversations }}</b>
+              <b class="tabular-nums">
+              <span v-if="loadingFootprint" class="pf-stat__skel" aria-label="加载中"></span>
+              <template v-else>{{ footprint.conversations }}</template>
+            </b>
               <span>规划对话</span>
             </RouterLink>
             <button type="button" class="pf-stat" @click="activeTab = 'memories'">
-              <b class="tabular-nums">{{ loadingFootprint ? '—' : footprint.memories }}</b>
+              <b class="tabular-nums">
+              <span v-if="loadingFootprint" class="pf-stat__skel" aria-label="加载中"></span>
+              <template v-else>{{ footprint.memories }}</template>
+            </b>
               <span>AI 记忆</span>
             </button>
           </div>
@@ -638,7 +661,8 @@ onUnmounted(() => {
               type="button"
               @click="chooseAvatar(a)"
             >
-              <img :src="AVATAR_BASE_URL + a" :alt="a" loading="lazy" />
+              <img v-if="!brokenPickerAvatars.has(a)" :src="AVATAR_BASE_URL + a" alt="" loading="lazy" @error="onPickerAvatarError(a)" />
+              <span v-else class="picker-opt__initial" aria-hidden="true">{{ initial }}</span>
               <span v-if="a === avatar" class="picker-check" aria-hidden="true">
                 <TravelIcon name="check" :size="12" />
               </span>
@@ -793,6 +817,21 @@ onUnmounted(() => {
 .pf-stats {
   display: flex;
   gap: 12px;
+}
+/* 统计加载骨架：用呼吸条代替「—」，避免被误读成没有数据 */
+.pf-stat__skel {
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.35);
+  animation: pfSkel 1.2s ease-in-out infinite;
+}
+@keyframes pfSkel {
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-stat__skel { animation: none; }
 }
 .pf-stat {
   min-width: 96px;
@@ -1069,6 +1108,15 @@ onUnmounted(() => {
 }
 .picker-opt:hover { transform: scale(1.05); border-color: var(--blue-300); }
 .picker-opt.is-active { border-color: var(--prim); }
+.picker-opt__initial {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-weight: 750;
+  color: var(--prim);
+  background: var(--primary-soft);
+}
 .picker-opt img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .picker-check {
   position: absolute;

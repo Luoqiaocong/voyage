@@ -195,15 +195,9 @@ const pwdMismatch = computed(
       <div class="fg-card">
         <!-- 品牌 -->
         <RouterLink to="/" class="fg-brand">
+          <!-- 与登录页/导航栏同一枚站点图标，不再用单独的指南针 SVG -->
           <span class="fg-brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2.4" />
-              <path
-                d="M16 4.5 L18.8 13.2 L27.5 16 L18.8 18.8 L16 27.5 L13.2 18.8 L4.5 16 L13.2 13.2 Z"
-                fill="currentColor"
-              />
-              <circle cx="16" cy="16" r="2.2" fill="#fff" />
-            </svg>
+            <img src="/voyage-icon-1.png" alt="" />
           </span>
           <span class="fg-brand__text">Voyage <em>AI</em></span>
         </RouterLink>
@@ -419,16 +413,12 @@ const pwdMismatch = computed(
   margin-bottom: 22px;
 }
 .fg-brand__mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--grad);
-  color: #fff;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  box-shadow: 0 6px 16px var(--glow);
 }
-.fg-brand__mark svg { width: 20px; height: 20px; }
+.fg-brand__mark img { width: 36px; height: 36px; object-fit: contain; }
 .fg-brand__text {
   font-family: var(--font-display);
   font-size: 1rem;

@@ -31,7 +31,11 @@ import { formatDateTime, formatDate } from '@/utils/datetime'
 const ui = useUiStore()
 const me = useUserStore()
 
-const loading = ref(false)
+/*
+ * 初始即为 true：挂载后立刻 load()，若初始 false，第一帧会闪
+ * 「共 0 人 · 没有符合条件的用户」的空状态，易被误判成真没数据。
+ */
+const loading = ref(true)
 const items = ref<AdminUserItem[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -245,7 +249,7 @@ onMounted(async () => {
         <option value="active">已启用</option>
         <option value="inactive">已禁用</option>
       </select>
-      <span class="toolbar__count">共 {{ total }} 人</span>
+      <span class="toolbar__count">{{ loading && !items.length ? '加载中…' : `共 ${total} 人` }}</span>
     </div>
 
     <!-- 列表 -->

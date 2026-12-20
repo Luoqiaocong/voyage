@@ -291,10 +291,17 @@ onMounted(load)
 }
 .seg--on { background: var(--primary-soft); color: var(--prim); border-color: transparent; font-weight: 650; }
 
+/*
+ * 三张图固定三列：auto-fit 在容器约 800px 时会排成 2+1，
+ * 第三张独占一行、右侧大片空白。窄屏再降为单列。
+ */
 .metrics__charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
+}
+@media (max-width: 1080px) {
+  .metrics__charts { grid-template-columns: minmax(0, 1fr); }
 }
 .metrics__chart-title { font-size: 0.8rem; color: var(--text2); margin-bottom: 6px; }
 </style>
