@@ -420,7 +420,7 @@ function cancelEdit() {
             <div class="detail-hero__scrim"></div>
           </div>
 
-          <div class="container detail-hero__inner">
+          <div class="container container--wide detail-hero__inner">
             <div class="hero-top">
               <RouterLink to="/itineraries" class="hero-back">
                 <span aria-hidden="true">←</span>
@@ -516,14 +516,87 @@ function cancelEdit() {
           </div>
         </header>
 
-        <div class="container detail-content">
+        <div class="container container--wide detail-content">
           <!-- 分享面板 -->
           <div v-if="showShare && !editing" class="share-wrap">
             <SharePanel :itinerary-id="id" />
           </div>
 
-          <!-- ==================== 展示态 2:1 双栏：左时间线 / 右吸顶信息栏 ==================== -->
+          <!-- ==================== 展示态三栏布局：左侧浮动概览 / 中间时间线 / 右侧浮动住宿预算提醒 ==================== -->
           <div v-if="!editing" class="detail-layout">
+            <aside class="detail-side detail-side--left" aria-label="行程概览与交通">
+              <div class="ov__card ov__card--dest">
+                <p class="ov__label">
+                  <TravelIcon name="compass" :size="14" />目的地与节奏
+                </p>
+                <p class="ov__dest">{{ detail.plan.destination }}</p>
+                <p class="ov__meta tabular-nums">
+                  <span class="ov__days">{{ detail.plan.days }} 天</span>
+                  <template v-if="detail.plan.budget != null">
+                    <span class="ov__dot" aria-hidden="true">·</span>
+                    <span>总预算 ¥{{ detail.plan.budget.toLocaleString() }}</span>
+                  </template>
+                </p>
+              </div>
+              <div class="ov__card">
+                <p class="ov__label">
+                  <TravelIcon name="train" :size="14" />往返交通
+                </p>
+                <template v-if="detailTransport.primary">
+                  <div class="ticket">
+                    <div class="ticket__route">
+                      <span v-if="detailTransport.primary.from" class="ticket__station">
+                        {{ detailTransport.primary.from }}
+                      </span>
+                      <TravelIcon name="arrow-right" :size="13" class="ticket__arrow" />
+                      <span v-if="detailTransport.primary.to" class="ticket__station">
+                        {{ detailTransport.primary.to }}
+                      </span>
+                      <span v-if="detailTransport.primary.trainNo" class="ticket__no">
+                        {{ detailTransport.primary.trainNo }}
+                      </span>
+                      <span v-if="detailTransport.primary.recommended" class="ticket__rec">推荐</span>
+                    </div>
+                    <div class="ticket__facts tabular-nums">
+                      <span v-if="detailTransport.primary.depart" class="ticket__time">
+                        {{ detailTransport.primary.depart }} – {{ detailTransport.primary.arrive }}
+                      </span>
+                      <span v-if="detailTransport.primary.seat" class="ticket__seat">
+                        {{ detailTransport.primary.seat }}
+                      </span>
+                      <span v-if="detailTransport.primary.price" class="ticket__price">
+                        {{ detailTransport.primary.price }}
+                      </span>
+                    </div>
+
+                    <ul v-if="detailTransport.alternatives.length" class="ticket__alts">
+                      <li v-for="(alt, ai) in detailTransport.alternatives" :key="ai" class="ticket__alt tabular-nums">
+                        <span class="ticket__alt-label">备选</span>
+                        <span v-if="alt.trainNo" class="ticket__alt-no">{{ alt.trainNo }}</span>
+                        <span v-if="alt.depart" class="ticket__alt-time">{{ alt.depart }}–{{ alt.arrive }}</span>
+                        <span v-if="alt.to" class="ticket__alt-to">{{ alt.to }}</span>
+                        <span v-if="alt.price" class="ticket__alt-price">{{ alt.price }}</span>
+                      </li>
+                    </ul>
+                  </div>
+                </template>
+                <p v-else class="ov__plain">{{ detail.plan.transport || '未指定往返方式' }}</p>
+              </div>
+              <div v-if="detail.plan.preferences?.length" class="ov__card">
+                <p class="ov__label">
+                  <TravelIcon name="star" :size="14" />出行偏好
+                </p>
+                <div class="ov__tags">
+                  <span
+                    v-for="p in detail.plan.preferences"
+                    :key="p"
+                    class="ptag"
+                    :class="`ptag--${preferenceTone(p)}`"
+                  >{{ p }}</span>
+                </div>
+              </div>
+            </aside>
+
             <div class="detail-main">
             <!-- ==================== 吸顶天数锚点栏 ==================== -->
             <nav
@@ -619,64 +692,7 @@ function cancelEdit() {
               </p>
             </section>
             </div>
-            <aside class="detail-side" aria-label="行程关键信息">
-              <div class="ov__card ov__card--dest">
-                <p class="ov__label">
-                  <TravelIcon name="compass" :size="14" />目的地与节奏
-                </p>
-                <p class="ov__dest">{{ detail.plan.destination }}</p>
-                <p class="ov__meta tabular-nums">
-                  <span class="ov__days">{{ detail.plan.days }} 天</span>
-                  <template v-if="detail.plan.budget != null">
-                    <span class="ov__dot" aria-hidden="true">·</span>
-                    <span>总预算 ¥{{ detail.plan.budget.toLocaleString() }}</span>
-                  </template>
-                </p>
-              </div>
-              <div class="ov__card">
-                <p class="ov__label">
-                  <TravelIcon name="train" :size="14" />往返交通
-                </p>
-                <template v-if="detailTransport.primary">
-                  <div class="ticket">
-                    <div class="ticket__route">
-                      <span v-if="detailTransport.primary.from" class="ticket__station">
-                        {{ detailTransport.primary.from }}
-                      </span>
-                      <TravelIcon name="arrow-right" :size="13" class="ticket__arrow" />
-                      <span v-if="detailTransport.primary.to" class="ticket__station">
-                        {{ detailTransport.primary.to }}
-                      </span>
-                      <span v-if="detailTransport.primary.trainNo" class="ticket__no">
-                        {{ detailTransport.primary.trainNo }}
-                      </span>
-                      <span v-if="detailTransport.primary.recommended" class="ticket__rec">推荐</span>
-                    </div>
-                    <div class="ticket__facts tabular-nums">
-                      <span v-if="detailTransport.primary.depart" class="ticket__time">
-                        {{ detailTransport.primary.depart }} – {{ detailTransport.primary.arrive }}
-                      </span>
-                      <span v-if="detailTransport.primary.seat" class="ticket__seat">
-                        {{ detailTransport.primary.seat }}
-                      </span>
-                      <span v-if="detailTransport.primary.price" class="ticket__price">
-                        {{ detailTransport.primary.price }}
-                      </span>
-                    </div>
-
-                    <ul v-if="detailTransport.alternatives.length" class="ticket__alts">
-                      <li v-for="(alt, ai) in detailTransport.alternatives" :key="ai" class="ticket__alt tabular-nums">
-                        <span class="ticket__alt-label">备选</span>
-                        <span v-if="alt.trainNo" class="ticket__alt-no">{{ alt.trainNo }}</span>
-                        <span v-if="alt.depart" class="ticket__alt-time">{{ alt.depart }}–{{ alt.arrive }}</span>
-                        <span v-if="alt.to" class="ticket__alt-to">{{ alt.to }}</span>
-                        <span v-if="alt.price" class="ticket__alt-price">{{ alt.price }}</span>
-                      </li>
-                    </ul>
-                  </div>
-                </template>
-                <p v-else class="ov__plain">{{ detail.plan.transport || '未指定往返方式' }}</p>
-              </div>
+            <aside class="detail-side detail-side--right" aria-label="住宿、费用与出行提醒">
               <div v-if="detail.plan.accommodation" class="ov__card">
                 <p class="ov__label">
                   <TravelIcon name="bed" :size="14" />住宿建议
@@ -694,58 +710,44 @@ function cancelEdit() {
                   </span>
                 </p>
               </div>
-            <!-- ==================== 预算结构条 ==================== -->
-            <section v-if="budgetBreakdown && !editing" class="card budget-card">
-              <div class="budget-card__head">
-                <h2>费用分布概览</h2>
-                <div class="budget-card__nums tabular-nums">
-                  <span v-if="budgetBreakdown.estimated > 0">
-                    明细估算 <strong>¥{{ budgetBreakdown.estimated.toLocaleString() }}</strong>
-                  </span>
-                  <span v-if="budgetBreakdown.budget != null">
-                    目标预算 <strong>¥{{ budgetBreakdown.budget.toLocaleString() }}</strong>
-                  </span>
+              <!-- ==================== 预算结构条 ==================== -->
+              <section v-if="budgetBreakdown && !editing" class="card budget-card">
+                <div class="budget-card__head">
+                  <h2>费用分布概览</h2>
+                  <div class="budget-card__nums tabular-nums">
+                    <span v-if="budgetBreakdown.estimated > 0">
+                      明细估算 <strong>¥{{ budgetBreakdown.estimated.toLocaleString() }}</strong>
+                    </span>
+                    <span v-if="budgetBreakdown.budget != null">
+                      目标预算 <strong>¥{{ budgetBreakdown.budget.toLocaleString() }}</strong>
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <div v-if="budgetBreakdown.items.length" class="budget-bar" aria-hidden="true">
-                <span
-                  v-for="seg in budgetBreakdown.items"
-                  :key="seg.key"
-                  class="budget-bar__seg"
-                  :style="{ width: seg.pct + '%', background: seg.color }"
-                ></span>
-              </div>
-              <div v-if="budgetBreakdown.items.length" class="budget-legend tabular-nums">
-                <span v-for="seg in budgetBreakdown.items" :key="seg.key" class="budget-legend__item">
-                  <i class="budget-legend__dot" :style="{ background: seg.color }" aria-hidden="true"></i>
-                  {{ seg.label }} ¥{{ seg.value.toLocaleString() }}
-                </span>
-              </div>
-            </section>
-
-              <div v-if="detail.plan.preferences?.length" class="ov__card">
-                <p class="ov__label">
-                  <TravelIcon name="star" :size="14" />出行偏好
-                </p>
-                <div class="ov__tags">
+                <div v-if="budgetBreakdown.items.length" class="budget-bar" aria-hidden="true">
                   <span
-                    v-for="p in detail.plan.preferences"
-                    :key="p"
-                    class="ptag"
-                    :class="`ptag--${preferenceTone(p)}`"
-                  >{{ p }}</span>
+                    v-for="seg in budgetBreakdown.items"
+                    :key="seg.key"
+                    class="budget-bar__seg"
+                    :style="{ width: seg.pct + '%', background: seg.color }"
+                  ></span>
                 </div>
-              </div>
-            <!-- ==================== 出行提醒 ==================== -->
-            <section v-if="detail.plan.tips?.length && !editing" class="card tips-card">
-              <h2>
-                <TravelIcon name="spark" :size="17" />
-                出行提醒
-              </h2>
-              <ul>
-                <li v-for="(t, i) in detail.plan.tips" :key="i">{{ t }}</li>
-              </ul>
-            </section>
+                <div v-if="budgetBreakdown.items.length" class="budget-legend tabular-nums">
+                  <span v-for="seg in budgetBreakdown.items" :key="seg.key" class="budget-legend__item">
+                    <i class="budget-legend__dot" :style="{ background: seg.color }" aria-hidden="true"></i>
+                    {{ seg.label }} ¥{{ seg.value.toLocaleString() }}
+                  </span>
+                </div>
+              </section>
+              <!-- ==================== 出行提醒 ==================== -->
+              <section v-if="detail.plan.tips?.length && !editing" class="card tips-card">
+                <h2>
+                  <TravelIcon name="spark" :size="17" />
+                  出行提醒
+                </h2>
+                <ul>
+                  <li v-for="(t, i) in detail.plan.tips" :key="i">{{ t }}</li>
+                </ul>
+              </section>
             </aside>
           </div>
 
@@ -873,8 +875,7 @@ function cancelEdit() {
   position: relative;
   color: #fff;
   padding: 28px 0 68px;
-  /* 注意：外层绝不写 overflow:hidden，否则导出下拉菜单会被裁切！ */
-  z-index: 2;
+  /* 不给外层设 overflow:hidden 或低 z-index，避免把导出下拉菜单锁在下方卡片后面 */
 }
 .detail-hero__bg {
   position: absolute;
@@ -902,7 +903,8 @@ function cancelEdit() {
 }
 .detail-hero__inner {
   position: relative;
-  z-index: 2;
+  /* 高于 .detail-content (z-index: 3) 保证导出菜单永远在卡片之上，低于 AppNavbar (z-index: 60) */
+  z-index: 25;
 }
 
 .hero-top {
@@ -1011,13 +1013,13 @@ function cancelEdit() {
 
 .exp__menu {
   position: absolute;
-  z-index: 40;
+  z-index: 45;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 240px;
+  min-width: 244px;
   padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-m);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
   box-shadow: var(--shadow-lg);
   background: var(--panel);
   color: var(--text);
@@ -1053,63 +1055,73 @@ function cancelEdit() {
   padding-bottom: 64px;
 }
 .share-wrap {
-  margin-top: -28px;
-  margin-bottom: 20px;
+  max-width: 1040px;
+  margin: -28px auto 20px;
 }
 
-/* 展示态 2:1 非对称双栏：左时间线 / 右吸顶信息栏，窄屏单栏（信息栏在前） */
+/* 展示态三栏对称浮动布局：左概览与交通 / 中每日时间线 / 右住宿费用与提醒，无内部滚动条 */
 .detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'side' 'main';
-  gap: 24px;
+  grid-template-areas: 'left' 'right' 'main';
+  gap: 20px;
   align-items: start;
   margin-top: -34px;
 }
 .share-wrap + .detail-layout { margin-top: 0; }
 .detail-main { grid-area: main; min-width: 0; }
 .detail-side {
-  grid-area: side;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
+.detail-side--left { grid-area: left; }
+.detail-side--right { grid-area: right; }
 .detail-side .budget-card,
 .detail-side .tips-card { margin-bottom: 0; }
-@media (min-width: 1024px) {
+
+/* 中等屏幕：左右概览卡片并排置于时间线上方，不挤占时间线也无内部滚动条 */
+@media (min-width: 768px) and (max-width: 1279px) {
   .detail-layout {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-areas: 'main side';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'left right'
+      'main main';
+    gap: 20px;
   }
-  .detail-side {
+}
+
+/* 宽屏桌面：页面两侧粘性浮动，随主页面顺滑跟随，无独立滚动条 */
+@media (min-width: 1280px) {
+  .detail-layout {
+    grid-template-columns: 280px minmax(0, 1fr) 296px;
+    grid-template-areas: 'left main right';
+    gap: 24px;
+  }
+  .detail-side--left,
+  .detail-side--right {
     position: sticky;
     top: calc(var(--nav-h) + 20px);
-    max-height: calc(100vh - var(--nav-h) - 40px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding-bottom: 4px;
   }
 }
 .ov__card {
-  padding: 20px 22px;
-  border-radius: 20px;
+  padding: 18px 20px;
+  border-radius: 16px;
   background: var(--panel);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.04);
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
-/* mxre 式 pastel Bento：浅色 tint 区分信息块（沿用站内 ptag 色板），深色回面板色 */
-.detail-side .ov__card:nth-child(1) { background: var(--blue-50); }
-.detail-side .ov__card:nth-child(2) { background: #eaf7fb; }
-.detail-side .ov__card:nth-child(3) { background: #fdf6e7; }
-.detail-side .ov__card:nth-child(5) { background: #eefaf1; }
-:root[data-theme='dark'] .detail-side .ov__card { background: var(--panel); }
+:root[data-theme='dark'] .ov__card {
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+}
 .ov__card--dest {
   position: relative;
-  border-left: 4px solid var(--prim);
+  border-left: 3.5px solid var(--prim);
 }
 .ov__label {
   display: inline-flex;
@@ -1498,7 +1510,7 @@ function cancelEdit() {
 }
 
 /* ==================== 编辑表单（保留完整能力） ==================== */
-.edit-panel { padding: 22px 24px; margin-top: 20px; margin-bottom: 20px; }
+.edit-panel { padding: 22px 24px; max-width: 1040px; margin: 20px auto; }
 .edit-panel__title { font-size: 1.08rem; margin-bottom: 16px; }
 .day-editor__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .day-editor__head .edit-panel__title { margin-bottom: 0; }

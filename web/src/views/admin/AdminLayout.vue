@@ -40,7 +40,7 @@ const currentRole = computed(() => roleLabel(user.userInfo?.role))
       <div class="admin__brand">
         <RouterLink to="/admin" class="admin__logo">
           <span class="admin__logo-mark" aria-hidden="true">
-            <img src="/voyage-icon-3.png" alt="" />
+            <img src="/voyage-icon-3.png?v=2" alt="" />
           </span>
           <span class="admin__logo-text">Voyage <em>AI</em></span>
         </RouterLink>

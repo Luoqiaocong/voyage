@@ -168,7 +168,7 @@ onUnmounted(() => {
                导航栏的标记只显示 34px，用 64px 源图即可覆盖 2 倍屏，
                体积也比 128px 版本小得多；128px 那两个版本留给
                登录页（voyage-icon-1）与对话页头像（voyage-icon-2）。 -->
-          <img src="/voyage-icon-3.png" alt="" />
+          <img src="/voyage-icon-3.png?v=2" alt="" />
         </span>
         <span class="brand__text">Voyage <em>AI</em></span>
       </RouterLink>

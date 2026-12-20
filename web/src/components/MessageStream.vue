@@ -81,7 +81,7 @@ function isRawError(msg: RdMsg): boolean {
            用透明版是因为头像落在消息区背景上，
            透明底在浅色与深色主题下都能自然贴合。 -->
       <span v-if="msg.role === 'assistant'" class="msg__avatar" aria-hidden="true">
-        <img src="/voyage-icon-2.png" alt="" />
+        <img src="/voyage-icon-2.png?v=2" alt="" />
       </span>
 
       <div class="msg__col">
@@ -173,7 +173,7 @@ function isRawError(msg: RdMsg): boolean {
     <!-- 首字等待：呼吸光点 + 当前阶段 + 柔和骨架预览 -->
     <div v-if="thinking" class="msg msg--assistant">
       <span class="msg__avatar" aria-hidden="true">
-        <img src="/voyage-icon-2.png" alt="" />
+        <img src="/voyage-icon-2.png?v=2" alt="" />
       </span>
       <div class="msg__col">
         <div class="waiting" role="status" aria-live="polite">

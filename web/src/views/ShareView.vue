@@ -121,7 +121,7 @@ onMounted(bootstrap)
       <div class="container share-bar__inner">
         <RouterLink to="/" class="share-bar__brand">
           <span class="share-bar__mark" aria-hidden="true">
-            <img src="/voyage-icon-3.png" alt="" />
+            <img src="/voyage-icon-3.png?v=2" alt="" />
           </span>
           <span class="share-bar__name">Voyage <em>AI</em></span>
         </RouterLink>

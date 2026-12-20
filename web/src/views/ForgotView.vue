@@ -170,7 +170,7 @@ const pwdMismatch = computed(
       <section class="auth__center">
         <RouterLink to="/" class="auth__brand">
           <span class="auth__brand-mark" aria-hidden="true">
-            <img src="/voyage-icon-1.png" alt="" />
+            <img src="/voyage-icon-1.png?v=2" alt="" />
           </span>
           <span class="auth__brand-text">Voyage <em>AI</em></span>
         </RouterLink>
