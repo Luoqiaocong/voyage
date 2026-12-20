@@ -41,7 +41,7 @@ const loading = ref(false)
  * 左侧大图与首页轮播同源：图床上的纯自然实景（无城市风景）。
  * 与 AUTH_SCENES 的文案顺序一一对应，换文案时记得同步这里。 */
 const SCENE_PHOTOS = [
-  { src: 'https://img.heiseven.top/file/background/wmnNivy7.jpg', place: '张家界 · 云海' },
+  { src: 'https://img.heiseven.top/file/background/Bi3WiwIP.jpg', place: '纳木错 · 雪山湖' },
   { src: 'https://img.heiseven.top/file/background/U74BfLHw.jpg', place: '青海湖 · 油菜花' },
   { src: 'https://img.heiseven.top/file/background/x5bzIghg.jpg', place: '新疆 · 赛里木湖' },
   { src: 'https://img.heiseven.top/file/background/6BRfyVhh.jpg', place: '桂林 · 漓江' }

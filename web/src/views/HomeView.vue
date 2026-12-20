@@ -103,12 +103,12 @@ interface HeroSlide {
 
 const heroSlides: HeroSlide[] = [
   {
-    id: 'zhangjiajie',
-    image: 'https://img.heiseven.top/file/background/wmnNivy7.jpg',
-    alt: '张家界云海石柱航拍',
-    location: '张家界 · 云海',
-    pos: 'center 45%',
-    prompt: '帮我规划张家界 3 天行程，想看云海石柱和天门山，节奏别太赶'
+    id: 'namtso',
+    image: 'https://img.heiseven.top/file/background/Bi3WiwIP.jpg',
+    alt: '纳木错雪山与深蓝湖面',
+    location: '纳木错 · 雪山湖',
+    pos: 'center 55%',
+    prompt: '帮我规划纳木错 2 天行程，想看雪山湖和星空'
   },
   {
     id: 'chaka-salt-lake',
