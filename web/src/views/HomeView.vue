@@ -104,10 +104,10 @@ interface HeroSlide {
 const heroSlides: HeroSlide[] = [
   {
     id: 'namtso',
-    image: 'https://img.heiseven.top/file/background/Bi3WiwIP.jpg',
+    image: 'https://img.heiseven.top/file/background/xHYXSNQd.jpg',
     alt: '纳木错雪山与深蓝湖面',
     location: '纳木错 · 雪山湖',
-    pos: 'center 55%',
+    pos: 'center 50%',
     prompt: '帮我规划纳木错 2 天行程，想看雪山湖和星空'
   },
   {
