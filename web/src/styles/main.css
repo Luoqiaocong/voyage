@@ -109,6 +109,7 @@
   --danger: #dc2626;
 
   --border: #c3d2e2;
+  --border-strong: #c3d2e2;
   --hairline: #dde7f1;
   --line: #c3d2e2;
   --shadow: 0 10px 28px rgba(11, 42, 74, 0.1), 0 2px 6px rgba(11, 42, 74, 0.05);
@@ -122,6 +123,7 @@
   --r-s: 12px;
   --r-m: 18px;
   --r-l: 22px;
+  --r-xl: 24px;
   --radius: 18px;
   --nav-h: 66px;
   --t: 0.25s;
@@ -226,8 +228,8 @@ img, svg { display: block; max-width: 100%; }
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(113, 128, 150, 0.55); background-clip: content-box; }
 
-.container { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
-@media (max-width: 640px) { .container { width: min(1120px, calc(100% - 32px)); } }
+.container { width: min(1280px, calc(100% - 48px)); margin-inline: auto; }
+@media (max-width: 640px) { .container { width: min(1280px, calc(100% - 32px)); } }
 
 /*
  * 宽容器：给**数据密集型**页面用（目前是管理端）。
@@ -259,14 +261,14 @@ img, svg { display: block; max-width: 100%; }
 }
 
 /* ---- 眉标 ---- */
+/* 分区眉标胶囊（借 mxre 布局签名，颜色用 Voyage 现有变量） */
 .eyebrow {
-  display: inline-flex; align-items: center; gap: 9px;
-  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em;
-  text-transform: uppercase; color: var(--blue-700);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 14px; border-radius: 999px;
+  background: var(--blue-100); color: var(--blue-700);
+  font-size: 0.8rem; font-weight: 650; letter-spacing: 0.04em;
 }
-.eyebrow::before { content: ''; width: 22px; height: 2px; border-radius: 2px; background: var(--grad); }
-.eyebrow--plain::before { display: none; }
-:root[data-theme='dark'] .eyebrow { color: var(--blue-400); }
+:root[data-theme='dark'] .eyebrow { background: rgba(29, 111, 224, 0.18); color: var(--blue-300); }
 
 /* ---- 按钮 ---- */
 .btn {
@@ -361,7 +363,7 @@ img, svg { display: block; max-width: 100%; }
 
 .input, .textarea, .select {
   width: 100%; padding: 11px 14px;
-  border: 1.5px solid var(--border); border-radius: 10px;
+  border: 1.5px solid var(--border); border-radius: 999px;
   background: var(--panel); color: var(--text); font-size: 0.94rem;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -369,7 +371,7 @@ img, svg { display: block; max-width: 100%; }
 .input:focus, .textarea:focus, .select:focus {
   outline: none; border-color: var(--blue-500); box-shadow: 0 0 0 3px var(--primary-soft);
 }
-.textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
+.textarea { border-radius: 16px; min-height: 96px; resize: vertical; line-height: 1.55; }
 
 .input-icon { position: relative; display: flex; align-items: center; }
 .input-icon > svg {
@@ -388,12 +390,12 @@ img, svg { display: block; max-width: 100%; }
 /* ---- 卡片：纯白 + 冷色细边 + 冷调阴影 ---- */
 .card {
   background: var(--panel); border: 1px solid var(--border);
-  border-radius: var(--r-m); box-shadow: var(--shadow-sm);
+  border-radius: 20px; box-shadow: var(--shadow-sm);
 }
 
-.page { padding: 40px 0 72px; position: relative; z-index: 1; }
+.page { padding: 48px 0 88px; position: relative; z-index: 1; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-.page-title { font-size: clamp(1.55rem, 2.5vw, 2rem); font-family: var(--font-display); }
+.page-title { font-size: clamp(1.8rem, 3vw, 2.4rem); margin-top: 12px; font-family: var(--font-display); }
 
 .chip {
   display: inline-flex; align-items: center; gap: 6px;

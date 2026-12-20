@@ -905,7 +905,7 @@ function handleThirdParty() {
   gap: 0;
   padding: 4px;
   margin: 26px 0 24px;
-  border-radius: 13px;
+  border-radius: 999px;
   background: var(--panel2);
   border: 1px solid var(--border);
 }
@@ -916,7 +916,7 @@ function handleThirdParty() {
   left: 4px;
   width: calc(50% - 4px);
   height: calc(100% - 8px);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--panel);
   box-shadow: var(--shadow-sm);
   border: 1px solid var(--border);
@@ -927,7 +927,7 @@ function handleThirdParty() {
   position: relative;
   z-index: 1;
   padding: 10px 6px;
-  border-radius: 10px;
+  border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 650;
   color: var(--text2);
@@ -948,6 +948,10 @@ function handleThirdParty() {
 .auth__pane:last-child { padding-left: 2px; padding-right: 0; }
 
 .form { display: flex; flex-direction: column; gap: 15px; }
+/* mxre 式胶囊表单：浅灰底胶囊输入 + 胶囊主按钮（颜色用 Voyage 变量） */
+.form .input { background: var(--panel2); padding-top: 13px; padding-bottom: 13px; }
+.form .input:focus { background: var(--panel); }
+.auth__submit { border-radius: 999px; padding-top: 15px; padding-bottom: 15px; }
 
 /* 密码可见性切换 */
 .input--pwd { padding-right: 42px; }
@@ -1105,7 +1109,7 @@ function handleThirdParty() {
   align-items: center;
   gap: 6px;
   padding: 13px 6px 11px;
-  border-radius: 13px;
+  border-radius: 16px;
   background: var(--panel);
   color: var(--text2);
   font-size: 0.76rem;
@@ -1357,7 +1361,7 @@ function handleThirdParty() {
 .pwd-meter__fill--4 { background: var(--green-500, #38a169); }
 .pwd-meter__label { font-size: 0.74rem; color: var(--text3); white-space: nowrap; }
 /* 第三方按钮改横排统一高度 */
-.oauth__btn { flex-direction: row; justify-content: center; padding: 11px 6px; border-radius: 12px; }
+.oauth__btn { flex-direction: row; justify-content: center; padding: 11px 6px; border-radius: 999px; }
 @media (max-width: 720px) {
   .auth__panel { background: var(--bg); }
   .auth__panel-inner { border: none; box-shadow: none; padding: 0; background: transparent; }

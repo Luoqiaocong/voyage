@@ -15,6 +15,14 @@ const scrolled = ref(false)
 /** 首页与对话页本身已有明确主 CTA，顶栏不再放重复的「进入规划」主按钮，避免同屏双主按钮打架 */
 const showTopPlanCta = computed(() => route.path === '/itineraries')
 
+/*
+ * mxre 式顶栏双态：仅首页在 Hero 上透明透字，滚动后切白底吸顶；
+ * 其他页面保持现有白底，不学 mxre 内页深底割裂。
+ * 首页用 fixed 叠在 Hero 上（Hero 已预留顶部内边距），滚动后仍 fixed 但换白底。
+ */
+const isHome = computed(() => route.path === '/')
+const navOverHero = computed(() => isHome.value && !scrolled.value && !open.value)
+
 /**
  * 导航项配置。
  *
@@ -147,7 +155,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header class="nav" :class="{ 'nav--scrolled': scrolled, 'nav--open': open }">
+  <header class="nav" :class="{ 'nav--scrolled': scrolled, 'nav--open': open, 'nav--home': isHome, 'nav--over-hero': navOverHero }">
     <div class="nav__inner">
       <RouterLink to="/" class="brand" @click="close">
         <span class="brand__mark" aria-hidden="true">
@@ -434,8 +442,32 @@ onUnmounted(() => {
 }
 :root[data-theme='dark'] .nav--scrolled { box-shadow: 0 6px 24px rgba(2, 8, 23, 0.5); }
 
+/* 首页：fixed 叠 Hero；未滚动透明透字，滚动后白底（深色模式用深底） */
+.nav--home { position: fixed; left: 0; right: 0; }
+.nav--over-hero {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+.nav--over-hero .brand__text { color: #fff; }
+.nav--over-hero .brand__text em { color: #7dd3fc; }
+.nav--over-hero .brand:hover { background: rgba(255, 255, 255, 0.12); }
+.nav--over-hero .brand:hover .brand__text { color: #fff; }
+.nav--over-hero .nav__links a { color: rgba(255, 255, 255, 0.88); }
+.nav--over-hero .nav__links a:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.nav--over-hero .nav__links a.router-link-active { color: #fff; background: rgba(255, 255, 255, 0.2); }
+.nav--over-hero :deep(.theme-btn) { color: #fff; }
+.nav--over-hero :deep(.theme-btn:hover) { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); color: #fff; }
+.nav--over-hero .nav__toggle { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); }
+.nav--over-hero .nav__toggle span { background: #fff; }
+.nav--over-hero .usermenu__btn { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); }
+.nav--over-hero .usermenu__btn { color: #fff; }
+.nav--over-hero .nav__toggle { color: #fff; }
+
 .nav__inner {
-  max-width: 1120px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
   height: var(--nav-h);

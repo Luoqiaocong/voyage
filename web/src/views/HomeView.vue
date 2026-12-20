@@ -391,6 +391,63 @@ function selectDemo(idx: number) {
   demoDayIdx.value = 0
 }
 
+/* ==================== 3.5 Hero 下方能力数据条（mxre 式重叠白条） ====================
+ * 数字只用可验证口径：轮播目的地数、灵感卡数、示例行程数均来自本页数据；
+ * 「1 句话」是产品交互事实。不编造用户量/行程量。 */
+const stats = [
+  { value: heroSlides.length, suffix: ' 个', label: '精选目的地轮播' },
+  { value: scenes.length, suffix: ' 张', label: '灵感目的地卡片' },
+  { value: demos.length, suffix: ' 份', label: '示例行程可预览' },
+  { value: 1, suffix: ' 句话', label: '生成可执行日程' }
+]
+const statShown = ref(stats.map(() => 0))
+const statsEl = ref<HTMLElement | null>(null)
+let statObserver: IntersectionObserver | null = null
+
+function runCountUp() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    statShown.value = stats.map((st) => st.value)
+    return
+  }
+  const t0 = performance.now()
+  const dur = 1100
+  const tick = (now: number) => {
+    const k = Math.min(1, (now - t0) / dur)
+    const eased = 1 - Math.pow(1 - k, 3)
+    statShown.value = stats.map((st) => Math.round(st.value * eased))
+    if (k < 1) requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+
+onMounted(() => {
+  if (!statsEl.value || !('IntersectionObserver' in window)) {
+    runCountUp()
+    return
+  }
+  statObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        runCountUp()
+        statObserver?.disconnect()
+      }
+    },
+    { threshold: 0.4 }
+  )
+  statObserver.observe(statsEl.value)
+})
+onUnmounted(() => statObserver?.disconnect())
+
+/* ==================== 3.6 多维视界横向手风琴（主题带） ==================== */
+const themes = [
+  { name: '古都', en: 'HISTORY', desc: '故宫中轴与胡同烟火', image: '/scenes/beijing-palace.jpg', alt: '北京故宫', prompt: '帮我规划北京 3 天古都行程，包含故宫、长城和胡同' },
+  { name: '湖光', en: 'LAKES', desc: '洱海环湖与苍山云海', image: '/scenes/dali-erhai.jpg', alt: '大理洱海', prompt: '帮我规划大理洱海 4 天慢游，环湖骑行看日出' },
+  { name: '江南', en: 'JIANGNAN', desc: '西湖诗画与龙井茶山', image: '/scenes/hangzhou-westlake.jpg', alt: '杭州西湖', prompt: '帮我规划杭州西湖周末 2 天，顺便查天气' },
+  { name: '烟火', en: 'FOOD', desc: '火锅盖碗茶与熊猫', image: '/scenes/chengdu-food.jpg', alt: '成都美食街', prompt: '成都 3 天吃货慢生活，看大熊猫吃火锅' },
+  { name: '暖冬', en: 'WARM WINTER', desc: '滇池红嘴鸥与花市', image: '/scenes/kunming-dianchi.jpg', alt: '昆明滇池', prompt: '昆明 3 天轻松游，去滇池、翠湖和斗南花市' }
+]
+const activeTheme = ref(1)
+
 /* ==================== 4. 三步流程 ==================== */
 const steps = [
   {
@@ -564,12 +621,20 @@ const steps = [
         </div>
       </section>
 
-      <!-- ==================== 2. 灵感场景马赛克 ==================== -->
+      <!-- Hero 底边重叠的白色能力数据条 -->
+      <div ref="statsEl" class="stats-bar container" aria-label="Voyage 能力概览">
+        <div v-for="(st, i) in stats" :key="st.label" class="stats-bar__item">
+          <strong class="tabular-nums">{{ statShown[i] }}<small>{{ st.suffix }}</small></strong>
+          <span>{{ st.label }}</span>
+        </div>
+      </div>
+
+      <!-- ==================== 2. 灵感场景卡片 ==================== -->
       <section class="section">
         <div class="container">
           <div class="sec-head">
             <div>
-              <p class="eyebrow">INSPIRATION</p>
+              <p class="eyebrow">热门推荐</p>
               <h2 class="sec-title">不知道去哪？挑个灵感直接开聊</h2>
             </div>
             <p class="sec-sub">点击任意目的地卡片，自动带上需求进入 AI 规划</p>
@@ -584,13 +649,50 @@ const steps = [
               :class="{ 'scene-card--featured': s.featured }"
               @click="goWithPrompt(s.prompt)"
             >
-              <img :src="s.image" :alt="s.alt" loading="lazy" />
-              <div class="scene-card__scrim" aria-hidden="true"></div>
-              <div class="scene-card__body">
+              <span class="scene-card__media">
+                <img :src="s.image" :alt="s.alt" loading="lazy" />
                 <span class="scene-card__tag">{{ s.tag }}</span>
+              </span>
+              <span class="scene-card__body">
                 <h3>{{ s.city }}</h3>
                 <p>{{ s.desc }}</p>
-              </div>
+                <span class="scene-card__foot">
+                  <span class="scene-card__meta">{{ s.tag }}</span>
+                  <span class="scene-card__go">开始规划 →</span>
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2.5 多维视界横向手风琴 ==================== -->
+      <section class="section section--tight">
+        <div class="container">
+          <div class="sec-head sec-head--center">
+            <p class="eyebrow">多维视界</p>
+            <h2 class="sec-title">五种旅行气质，挑一种出发</h2>
+            <p class="sec-sub">悬停展开预览，点击任意主题直接带入 AI 规划</p>
+          </div>
+          <div class="accordion" role="list" aria-label="旅行主题">
+            <button
+              v-for="(t, i) in themes"
+              :key="t.name"
+              type="button"
+              role="listitem"
+              class="accordion__panel"
+              :class="{ 'is-active': activeTheme === i }"
+              @mouseenter="activeTheme = i"
+              @focus="activeTheme = i"
+              @click="goWithPrompt(t.prompt)"
+            >
+              <img :src="t.image" :alt="t.alt" loading="lazy" />
+              <span class="accordion__scrim" aria-hidden="true"></span>
+              <span class="accordion__label">
+                <small>{{ t.en }}</small>
+                <strong>{{ t.name }}</strong>
+                <span class="accordion__desc">{{ t.desc }}</span>
+              </span>
             </button>
           </div>
         </div>
@@ -601,7 +703,7 @@ const steps = [
         <div class="container">
           <div class="sec-head">
             <div>
-              <p class="eyebrow">LIVE SAMPLE</p>
+              <p class="eyebrow">智能规划</p>
               <h2 class="sec-title">生成的行程单长什么样？先看成品</h2>
             </div>
             <div class="demo-tabs" role="tablist" aria-label="切换示例城市">
@@ -693,8 +795,9 @@ const steps = [
       <section class="section">
         <div class="container">
           <div class="sec-head sec-head--center">
-            <p class="eyebrow">HOW IT WORKS</p>
+            <p class="eyebrow">使用流程</p>
             <h2 class="sec-title">从一句随口聊聊，到真正能出发的行程</h2>
+            <p class="sec-sub">不用填表，不用拼攻略，三步拿到能照着走的时间线</p>
           </div>
 
           <ol class="steps">
@@ -733,7 +836,7 @@ const steps = [
   width: min(1440px, calc(100% - 40px));
   margin: 18px auto 0;
   border-radius: 28px;
-  padding: 56px 0 48px;
+  padding: 104px 0 72px;
   overflow: hidden;
   background: #0f2540;
 }
@@ -774,24 +877,14 @@ const steps = [
   }
 }
 
-/* 左侧轻暗护字、右侧通透明亮的方向性遮罩 */
+/* mxre 式遮罩：顶部护顶栏、中心护标题、底部深色渐变收尾 */
 .home-hero__scrim {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(
-      98deg,
-      rgba(10, 26, 48, 0.72) 0%,
-      rgba(10, 26, 48, 0.44) 46%,
-      rgba(10, 26, 48, 0.14) 82%,
-      rgba(10, 26, 48, 0.08) 100%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(10, 26, 48, 0.24) 0%,
-      rgba(10, 26, 48, 0.04) 45%,
-      rgba(10, 26, 48, 0.34) 100%
-    );
+    linear-gradient(180deg, rgba(10, 26, 48, 0.42) 0%, rgba(10, 26, 48, 0) 26%),
+    radial-gradient(ellipse 72% 62% at 50% 46%, rgba(10, 26, 48, 0.44) 0%, rgba(10, 26, 48, 0) 72%),
+    linear-gradient(180deg, rgba(10, 26, 48, 0) 52%, rgba(10, 26, 48, 0.55) 100%);
 }
 .home-hero__arc {
   position: absolute;
@@ -811,8 +904,12 @@ const steps = [
   gap: 28px;
 }
 .home-hero__content {
-  max-width: 720px;
-  text-align: left;
+  max-width: 820px;
+  margin-inline: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .hero-badge {
@@ -832,7 +929,7 @@ const steps = [
 .hero-h1 {
   margin-top: 20px;
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 4.4vw, 3.35rem);
+  font-size: clamp(2.3rem, 4.6vw, 3.6rem);
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.16;
@@ -844,7 +941,7 @@ const steps = [
 
 .hero-sub {
   margin: 14px 0 0;
-  max-width: 36em;
+  max-width: 40em;
   font-size: 0.98rem;
   line-height: 1.7;
   color: rgba(255, 255, 255, 0.92);
@@ -853,8 +950,9 @@ const steps = [
 
 /* 白色胶囊提问条 */
 .askbar {
-  margin: 26px 0 0;
-  max-width: 680px;
+  margin: 28px 0 0;
+  width: 100%;
+  max-width: 760px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -946,7 +1044,7 @@ const steps = [
   margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 8px;
 }
 .hero-chip {
@@ -968,7 +1066,7 @@ const steps = [
 
 /* 右下角轮播控制条 */
 .hero-pager {
-  align-self: flex-end;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -1034,10 +1132,107 @@ const steps = [
 }
 .hero-pager__btn:hover { background: rgba(255, 255, 255, 0.28); }
 
+/* ==================== Hero 重叠数据条 ==================== */
+.stats-bar {
+  position: relative;
+  z-index: 3;
+  margin-top: -44px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 26px 32px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+.stats-bar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.stats-bar__item + .stats-bar__item { border-left: 1px solid var(--hairline); }
+.stats-bar__item strong {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--prim);
+}
+.stats-bar__item strong small { font-size: 0.95rem; font-weight: 700; margin-left: 2px; }
+.stats-bar__item span { font-size: 0.85rem; color: var(--text3); }
+@media (max-width: 720px) {
+  .stats-bar { grid-template-columns: repeat(2, 1fr); padding: 20px 16px; margin-top: -32px; row-gap: 18px; }
+  .stats-bar__item:nth-child(3) { border-left: none; }
+}
+
+/* ==================== 多维视界手风琴 ==================== */
+.accordion {
+  display: flex;
+  gap: 12px;
+  height: 380px;
+}
+.accordion__panel {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--panel2);
+  transition: flex-grow 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.accordion__panel.is-active { flex-grow: 3.4; }
+.accordion__panel img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.accordion__scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 42%, rgba(10, 26, 48, 0.72) 100%);
+}
+.accordion__label {
+  position: absolute;
+  left: 18px; right: 18px; bottom: 16px;
+  display: flex; flex-direction: column; align-items: flex-start;
+  color: #fff; text-align: left;
+}
+.accordion__label small {
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.18em; opacity: 0.85;
+}
+.accordion__label strong { font-size: 1.35rem; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.accordion__desc {
+  font-size: 0.84rem; color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap; overflow: hidden;
+  opacity: 0; max-height: 0;
+  transition: opacity 0.35s ease 0.12s, max-height 0.35s ease;
+}
+.accordion__panel.is-active .accordion__desc { opacity: 1; max-height: 1.6em; }
+.accordion__panel:focus-visible { outline: 3px solid var(--prim); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .accordion__panel, .accordion__desc { transition: none; }
+}
+@media (max-width: 720px) {
+  .accordion {
+    height: 260px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+  .accordion__panel { flex: 0 0 72%; scroll-snap-align: start; }
+  .accordion__panel.is-active { flex-grow: 0; }
+  .accordion__desc { opacity: 1; max-height: 1.6em; }
+}
+
 /* ==================== 通用区块 ==================== */
 .section {
-  padding: 64px 0;
+  padding: 88px 0;
 }
+.section--tight { padding-top: 8px; }
 .section--tinted {
   background: var(--panel2);
   border-top: 1px solid var(--hairline);
@@ -1049,7 +1244,7 @@ const steps = [
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 26px;
+  margin-bottom: 36px;
 }
 .sec-head--center {
   flex-direction: column;
@@ -1059,39 +1254,46 @@ const steps = [
 .sec-title {
   margin-top: 6px;
   font-family: var(--font-display);
-  font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 .sec-sub {
-  font-size: 0.88rem;
+  font-size: 0.98rem;
   color: var(--text3);
+  margin-top: 10px;
 }
 
-/* ==================== 2. 5 卡实景马赛克 ==================== */
+/* ==================== 2. 目的地卡片（mxre 卡片公式，Voyage 配色） ==================== */
 .mosaic {
   display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr;
-  grid-template-rows: 210px 210px;
-  gap: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
 }
 .scene-card {
-  position: relative;
-  border: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hairline);
   padding: 0;
-  border-radius: var(--r-l);
+  border-radius: 20px;
   overflow: hidden;
   text-align: left;
   cursor: pointer;
-  background: var(--panel2);
+  background: var(--panel);
   box-shadow: var(--shadow-sm);
   transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s;
 }
-.scene-card--featured {
-  grid-row: 1 / span 2;
+.scene-card--featured { grid-column: span 2; }
+.scene-card__media {
+  position: relative;
+  display: block;
+  height: 210px;
+  overflow: hidden;
+  flex-shrink: 0;
 }
-.scene-card img {
+.scene-card--featured .scene-card__media { height: 250px; }
+.scene-card__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1099,58 +1301,68 @@ const steps = [
   transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .scene-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-5px);
   box-shadow: var(--shadow-lift);
 }
-.scene-card:hover img { transform: scale(1.05); }
+.scene-card:hover .scene-card__media img { transform: scale(1.05); }
+.scene-card:hover h3 { color: var(--prim); }
 .scene-card:focus-visible {
   outline: 3px solid var(--prim);
   outline-offset: 2px;
 }
-.scene-card__scrim {
+.scene-card__tag {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(14, 26, 41, 0.04) 30%,
-    rgba(14, 26, 41, 0.78) 100%
-  );
+  top: 14px;
+  left: 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--blue-700);
+  font-size: 0.74rem;
+  font-weight: 650;
 }
 .scene-card__body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 18px 20px;
-  color: #fff;
-}
-.scene-card__tag {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(6px);
-  font-size: 0.72rem;
-  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px 16px;
+  flex: 1;
 }
 .scene-card__body h3 {
-  margin-top: 8px;
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 750;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  transition: color 0.18s;
 }
-.scene-card--featured .scene-card__body h3 { font-size: 1.45rem; }
 .scene-card__body p {
-  margin-top: 4px;
-  font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text3);
   display: -webkit-box;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.32);
 }
+.scene-card__foot {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.scene-card__meta {
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: var(--prim);
+}
+.scene-card__go {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text3);
+  transition: color 0.18s, transform 0.18s;
+}
+.scene-card:hover .scene-card__go { color: var(--prim); transform: translateX(2px); }
 
 /* ==================== 3. 示例行程预览 ==================== */
 .demo-tabs {
@@ -1316,9 +1528,9 @@ const steps = [
 .step {
   position: relative;
   z-index: 1;
-  padding: 22px;
+  padding: 26px;
   border-radius: var(--r-l);
-  background: var(--panel);
+  background: var(--blue-50);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
 }
@@ -1340,6 +1552,9 @@ const steps = [
   font-size: 0.88rem;
   font-weight: 800;
 }
+.step:nth-child(2) { background: #eaf7fb; }
+.step:nth-child(3) { background: #fdf6e7; }
+:root[data-theme='dark'] .step { background: var(--panel); }
 .step__ico {
   width: 36px;
   height: 36px;
@@ -1354,29 +1569,20 @@ const steps = [
 
 /* ==================== 响应式 ==================== */
 @media (max-width: 960px) {
-  .mosaic {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 240px 190px 190px;
-  }
-  .scene-card--featured {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
+  .mosaic { grid-template-columns: 1fr 1fr; }
+  .scene-card--featured { grid-column: 1 / -1; }
   .sample-card { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .home-hero { padding: 48px 0 56px; }
+  .home-hero { padding: 92px 0 60px; }
   .askbar {
     flex-wrap: wrap;
     border-radius: 20px;
     padding: 10px 12px;
   }
   .askbar__submit { width: 100%; justify-content: center; }
-  .mosaic {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-  }
-  .scene-card { height: 200px; }
+  .mosaic { grid-template-columns: 1fr; }
+  .scene-card__media, .scene-card--featured .scene-card__media { height: 190px; }
   .steps { grid-template-columns: 1fr; }
   .steps::before { display: none; }
   .sample-act { grid-template-columns: auto 1fr; }

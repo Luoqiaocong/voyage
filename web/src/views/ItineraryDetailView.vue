@@ -1060,13 +1060,13 @@ function cancelEdit() {
 .ov-float {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
   margin-top: -34px;
   margin-bottom: 20px;
 }
 .ov__card {
-  padding: 18px 20px;
-  border-radius: var(--r-l);
+  padding: 20px 22px;
+  border-radius: 20px;
   background: var(--panel);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
@@ -1074,6 +1074,12 @@ function cancelEdit() {
   flex-direction: column;
   justify-content: center;
 }
+/* mxre 式 pastel Bento：浅色 tint 区分信息块（沿用站内 ptag 色板），深色回面板色 */
+.ov-float .ov__card:nth-child(1) { background: var(--blue-50); }
+.ov-float .ov__card:nth-child(2) { background: #eaf7fb; }
+.ov-float .ov__card:nth-child(3) { background: #fdf6e7; }
+.ov-float .ov__card:nth-child(4) { background: #eefaf1; }
+:root[data-theme='dark'] .ov-float .ov__card { background: var(--panel); }
 .ov__card--dest {
   position: relative;
   border-left: 4px solid var(--prim);

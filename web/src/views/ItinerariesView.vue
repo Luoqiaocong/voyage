@@ -272,7 +272,7 @@ onUnmounted(() => {
       <div class="container page">
         <div class="page-head">
           <div>
-            <p class="eyebrow">MY ROUTES</p>
+            <p class="eyebrow">我的行程</p>
             <h1 class="page-title">我的行程</h1>
             <p class="section-sub">AI 从对话里整理好的出行方案，支持随时调整与一键分享</p>
           </div>
@@ -660,7 +660,7 @@ onUnmounted(() => {
 .trip-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 24px;
 }
 
 .trip {
@@ -669,7 +669,7 @@ onUnmounted(() => {
   flex-direction: column;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--r-l);
+  border-radius: 20px;
   box-shadow: var(--shadow-sm);
   cursor: pointer;
   overflow: hidden;
@@ -677,7 +677,7 @@ onUnmounted(() => {
 }
 .trip:hover,
 .trip:focus-visible {
-  transform: translateY(-4px);
+  transform: translateY(-5px);
   box-shadow: var(--shadow-lift);
   border-color: var(--blue-200);
   outline: none;
@@ -841,14 +841,16 @@ onUnmounted(() => {
   color: var(--text);
   line-height: 1.3;
   letter-spacing: -0.01em;
+  transition: color 0.18s;
 }
+.trip:hover .trip__title { color: var(--prim); }
 .trip__meta {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
   margin-top: 9px;
-  font-size: 0.8rem;
-  color: var(--text2);
+  font-size: 0.82rem;
+  color: var(--text3);
 }
 .trip__meta > span {
   display: inline-flex;
@@ -880,8 +882,8 @@ onUnmounted(() => {
 .trip__budget {
   white-space: nowrap;
   font-size: 1.02rem;
-  font-weight: 700;
-  color: var(--text);
+  font-weight: 750;
+  color: var(--prim);
 }
 .trip__budget small {
   font-size: 0.74rem;
