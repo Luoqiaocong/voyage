@@ -1,7 +1,7 @@
-"""加固项回归：跨用户记忆隔离、统一密码校验、模型「始终思考」匹配、时区口径。
+"""加固项回归：跨用户记忆隔离、统一密码校验、LLM 通道路由、时区口径。
 
 这些点各自的失效都不会报错、只会静默出错（记忆串用户、时间侧信道、
-模型名一变就 400、改时区后两处口径不一致），因此逐条断言而不是抽样。
+通道路由退化、改时区后两处口径不一致），因此逐条断言而不是抽样。
 """
 import asyncio
 import sys
@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, ".")
 
 from app.config import config
-from app.core.ai.llm import _matches_model_pattern, _zhipu_always_thinking
+from app.core.ai.llm import _resolve_channel
 from app.core.ai.memory_context import get_memory_context, use_memory_context
 from app.modules.user.auth import PasswordManager
 from app.shared.utils.datetime_util import LOCAL_TZ
@@ -39,14 +39,17 @@ for _ in range(3):
 missing_ms = (time.perf_counter() - t0) / 3 * 1000
 check("不存在的用户仍付出 Argon2 校验开销（>5ms/次）", missing_ms > 5.0, f"{missing_ms:.1f}ms/次")
 
-print("\n=== 2. 模型「始终思考」匹配（配置驱动）===")
-check("glm-5 命中（精确）", _zhipu_always_thinking("glm-5") is True)
-check("glm-5.3-flash 命中（前缀通配 glm-5.*）", _zhipu_always_thinking("glm-5.3-flash") is True)
-check("大小写不敏感 GLM-5.3-Flash 命中", _zhipu_always_thinking("GLM-5.3-Flash") is True)
-check("glm-4.5-air 不命中（可关闭思考）", _zhipu_always_thinking("glm-4.5-air") is False)
-check("glm-5-air 不命中（glm-5.* 需要点号）", _zhipu_always_thinking("glm-5-air") is False)
-check("空名安全", _zhipu_always_thinking("") is False)
-check("通配匹配函数：glm-5* 命中 glm-5.3-flash", _matches_model_pattern("glm-5.3-flash", "glm-5*") is True)
+print("\n=== 2. LLM 通道路由（仅 opencode / deepseek）===")
+orig_ch = config.LLM_CHANNEL
+try:
+    config.LLM_CHANNEL = "opencode"
+    check("opencode 通道返回 OPENCODE_GO_URL", _resolve_channel()[0] == config.OPENCODE_GO_URL)
+    config.LLM_CHANNEL = "deepseek"
+    check("deepseek 通道返回 DEEPSEEK_BASE_URL", _resolve_channel()[0] == config.DEEPSEEK_BASE_URL)
+    config.LLM_CHANNEL = "unknown-channel"
+    check("未知通道兜底回退到 opencode", _resolve_channel()[0] == config.OPENCODE_GO_URL)
+finally:
+    config.LLM_CHANNEL = orig_ch
 
 print("\n=== 3. 跨用户记忆隔离（contextvar）===")
 

@@ -18,24 +18,6 @@ class VoyageConfig(BaseSettings):
     # 说明：EXTRACT（结构化提取）因强制 tool_choice 必须关闭思考，不受此开关影响。
     LLM_DISABLE_REASONING: bool = False
 
-    # 智谱直连「始终思考」模型（glm-5.x）使用的思考档位。
-    # 该类模型只接受 low/high/max，无法关闭思考。实测不传档位时走默认档，
-    # 会大量思考（正文首字可到 40s+、reasoning token 很高）；low 档实测
-    # reasoning token 归零、正文首字约 0.7s。仅在 LLM_CHANNEL=zhipu 且
-    # 模型命中 ZHIPU_ALWAYS_THINKING_MODELS 时生效，用于在「关不掉思考」
-    # 前提下把成本与延迟压下来。
-    ZHIPU_ALWAYS_THINKING_EFFORT: str = "low"
-
-    # 智谱直连下「始终思考」（无法关闭思考）的模型匹配列表，大小写不敏感。
-    # 匹配规则：
-    #   精确值（如 "glm-5"）——只匹配同名；
-    #   以 "*" 结尾（如 "glm-5.*"）——按前缀匹配（glm-5.3-flash、glm-5.4 等）；
-    #   含通配 "*" 的其它形式（如 "glm-5*"）——按前缀匹配去掉 "*" 的部分。
-    # 不在列表中的模型视为可关闭思考（走 thinking=disabled / reasoning_effort=none）。
-    # 新增始终思考模型时只改这里，不必改代码；此前这段判断硬编码在
-    # app/core/ai/llm.py 里，模型命名一变就会漏判并导致上游 400。
-    ZHIPU_ALWAYS_THINKING_MODELS: list[str] = ["glm-5", "glm-5.*"]
-
     # ---------- 模型配置 ----------
     # 全任务统一使用该模型（OpenCode Go 通道）：速度快、成本低、月度额度高
     OPENCODE_LLM_MODEL: str = "deepseek-v4.1-flash"
@@ -69,26 +51,6 @@ class VoyageConfig(BaseSettings):
     DEEPSEEK_LLM_MODEL_FLASH: str = "deepseek-flash"
     DEEPSEEK_LLM_MODEL_PRO: str = "deepseek-v4-pro"
 
-    # ---------- SenseAudio 通道（通过 LLM_CHANNEL=senseaudio 启用）----------
-    # OpenAI 兼容网关，模型 id 形如 glm-5.3-flash（注意官方 id 带连字符）。
-    # 该网关的 glm-5.3-flash 支持 reasoning_effort="none" 真正关闭思考，
-    # 且强制 tool_choice 返回原生 tool_calls（实测）。
-    # 与 DeepSeek 通道同理：未启用时这些配置不参与调用，故默认给空值。
-    SENSEAUDIO_API_KEY: str = ""
-    SENSEAUDIO_BASE_URL: str = "https://api.senseaudio.cn/v1"
-    SENSEAUDIO_LLM_MODEL: str = "glm-5.3-flash"
-
-    # ---------- 智谱 BigModel 通道（通过 LLM_CHANNEL=zhipu 启用）----------
-    # OpenAI 兼容网关；默认选 GLM-4.5-Air：0.8/2 元每百万 token，可关闭思考
-    # （thinking={"type":"disabled"}），实测多工具调用稳定、首字延迟低。
-    # 注意：glm-5.x 系（如 glm-5.3-flash）为「始终思考」，不接受关闭思考；
-    # 选用它时由 llm._zhipu_always_thinking 自动跳过禁用参数（思考保持开启），
-    # 否则每次请求都会 400。glm-4.5-air 的强制 tool_choice 不返回原生
-    # tool_calls，提取会退到提示词回退路径；glm-5.3-flash 则原生可用。
-    ZHIPU_API_KEY: str = ""
-    ZHIPU_BASE_URL: str = "https://open.bigmodel.cn/api/paas/v4"
-    ZHIPU_LLM_MODEL: str = "glm-4.5-air"
-
     # ---------- 管理端：模型单价（每百万 token，美元）----------
     # 用于看板成本估算。默认值取 OpenCode Go 的 DeepSeek V4.1 Flash 非高峰价；
     # 高峰时段（UTC 周一至周五 01:00-04:00 与 06:00-10:00）单价翻倍，
@@ -97,14 +59,9 @@ class VoyageConfig(BaseSettings):
         "deepseek-v4.1-flash": {"input": 0.15, "output": 0.60},
     }
 
-    # 以人民币报价的模型单价（每百万 token），来源为 SenseAudio 官方报价。
-    # 看板统一以美元展示，读取时按 CNY_PER_USD 折算，避免把两种币种直接相加。
-    MODEL_PRICING_CNY: dict[str, dict[str, float]] = {
-        "glm-5.3-flash": {"input": 0.8, "output": 2.8},
-        # 智谱 GLM-4.5-Air（主模型）与廉价备选 GLM-4-FlashX。
-        "glm-4.5-air": {"input": 0.8, "output": 2.0},
-        "glm-4-flashx": {"input": 0.1, "output": 0.1},
-    }
+    # 以人民币报价的模型单价（每百万 token），留空供按需扩展；
+    # 看板统一以美元展示，读取时按 CNY_PER_USD 折算。
+    MODEL_PRICING_CNY: dict[str, dict[str, float]] = {}
     # 人民币兑美元汇率：仅用于把 MODEL_PRICING_CNY 折算成看板使用的美元。
     # 汇率会波动，按需调整；填 0 会被当作 1 处理以免除零。
     CNY_PER_USD: float = 7.2
