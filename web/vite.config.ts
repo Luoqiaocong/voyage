@@ -24,8 +24,8 @@ export default defineConfig({
     port: 5173,
     host: true,
     watch: {
-      // 忽略编辑器/工具的中转临时目录（*.tmpdir），否则写入瞬间会触发 watcher EBUSY 崩溃
-      ignored: ['**/.preview/**', '**/.shots/**', '**/*.tmpdir/**', '**/.*.tmpdir/**']
+      // 忽略编辑器/工具的中转临时目录与原子写入临时文件（*.tmpdir / *.tmp / ~*），否则写入瞬间会触发 watcher EBUSY 崩溃
+      ignored: ['**/.preview/**', '**/.shots/**', '**/*.tmpdir/**', '**/.*.tmpdir/**', '**/*.tmp', '**/~*']
     }
   }
 })

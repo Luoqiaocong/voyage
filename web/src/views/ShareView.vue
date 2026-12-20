@@ -18,6 +18,7 @@ import {
 } from '@/api/share'
 import type { ItineraryActivity } from '@/api/itinerary'
 import BackToTop from '@/components/BackToTop.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { useUserStore } from '@/stores/user'
 import { useUiStore } from '@/stores/ui'
@@ -115,7 +116,23 @@ onMounted(bootstrap)
 </script>
 
 <template>
-  <div class="share page">
+  <div class="share-page">
+    <header class="share-bar">
+      <div class="container share-bar__inner">
+        <RouterLink to="/" class="share-bar__brand">
+          <span class="share-bar__mark" aria-hidden="true">
+            <img src="/voyage-icon-3.png" alt="" />
+          </span>
+          <span class="share-bar__name">Voyage <em>AI</em></span>
+        </RouterLink>
+        <div class="share-bar__ops">
+          <ThemeToggle />
+          <RouterLink to="/chat" class="btn btn-primary btn--sm">我也要规划</RouterLink>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" class="share page">
     <div class="container">
       <!-- 加载中 -->
       <p v-if="loading" class="share__loading">正在打开分享…</p>
@@ -128,7 +145,7 @@ onMounted(bootstrap)
       </div>
 
       <!-- 需要密码 -->
-      <div v-else-if="!data && check?.requires_password" class="card share__gate">
+      <div v-else-if="!data && check?.requires_password" class="share__gate">
         <span class="share__lock" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <rect x="4" y="10" width="16" height="10" rx="2" />
@@ -143,13 +160,13 @@ onMounted(bootstrap)
         <form class="share__form" @submit.prevent="submitPassword">
           <input
             v-model="password"
-            class="input"
+            class="share__pill"
             type="password"
             placeholder="请输入访问密码"
             autocomplete="off"
             aria-label="访问密码"
           />
-          <button class="btn btn-primary" type="submit" :disabled="submitting || !password.trim()">
+          <button class="share__submit" type="submit" :disabled="submitting || !password.trim()">
             {{ submitting ? '校验中…' : '查看行程' }}
           </button>
         </form>
@@ -283,36 +300,112 @@ onMounted(bootstrap)
         <p class="share__foot">由 Voyage 生成 · 内容以分享者保存的版本为准</p>
       </template>
     </div>
+    </main>
 
-    <!--
-      返回顶部：多天行程的分享页会很长，浏览者常需要回到顶部看概要。
-      这里是**公开页面**，没有导航栏 —— 组件用 fixed 定位，不依赖任何上层结构。
-    -->
     <BackToTop />
   </div>
 </template>
 
 <style scoped>
-.share { padding: 40px 0 72px; }
+.share-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.share-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--nav-h);
+  background: var(--nav-bg);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--hairline);
+}
+.share-bar__inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.share-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.share-bar__mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.share-bar__mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.share-bar__name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 750;
+}
+.share-bar__name em { font-style: normal; color: var(--prim); }
+.share-bar__ops { display: inline-flex; align-items: center; gap: 10px; }
+
+.share { flex: 1; padding: 36px 0 72px; }
 .share__loading { text-align: center; color: var(--text2); padding: 60px 0; }
 
-/* 门槛页（不可用 / 需要密码） */
+/* 门槛页（不可用 / 需要密码，与 LoginView 统一极简胶囊风格） */
 .share__gate {
-  max-width: 420px;
-  margin: 40px auto;
-  padding: 36px 30px;
+  max-width: 400px;
+  margin: 56px auto;
+  padding: 24px 12px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
 }
-.share__lock { width: 40px; height: 40px; color: var(--prim); }
-.share__lock svg { width: 100%; height: 100%; }
-.share__gate-title { font-size: 1.2rem; font-family: var(--font-display); }
+.share__lock {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: var(--prim);
+  display: grid;
+  place-items: center;
+}
+.share__lock svg { width: 24px; height: 24px; }
+.share__gate-title { font-size: 1.45rem; font-weight: 800; font-family: var(--font-display); }
 .share__gate-text { font-size: 0.88rem; color: var(--text2); line-height: 1.6; }
-.share__form { display: flex; gap: 10px; width: 100%; margin-top: 8px; }
-.share__form .input { flex: 1; }
+.share__form { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 12px; }
+.share__pill {
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.share__pill:focus {
+  border-color: var(--prim);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.share__submit {
+  width: 100%;
+  height: 48px;
+  border-radius: 999px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 650;
+  box-shadow: 0 10px 24px var(--glow);
+  transition: background-color 0.18s, transform 0.18s;
+}
+.share__submit:hover:not(:disabled) { background: var(--blue-700); transform: translateY(-1px); }
+.share__submit:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 .share__error { color: var(--danger); font-size: 0.82rem; }
 
 /* 内容页 */

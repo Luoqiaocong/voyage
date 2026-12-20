@@ -260,6 +260,39 @@ defineProps<{ name: string; size?: number }>()
       <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
     </template>
 
+    <template v-else-if="name === 'mic'">
+      <!-- 麦克风：首页与对话页语音输入 -->
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" />
+    </template>
+
+    <!-- 网格 / 概览（管理台） -->
+    <template v-else-if="name === 'grid'">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+    </template>
+
+    <!-- 折线 / 运行指标（管理台） -->
+    <template v-else-if="name === 'activity'">
+      <path d="M3 12h4l2.4-6.5 4.2 13L16 12h5" />
+    </template>
+
+    <!-- 多人 / 用户管理（管理台） -->
+    <template v-else-if="name === 'users'">
+      <circle cx="9.2" cy="8.5" r="3.2" />
+      <path d="M3.2 19.5a6 6 0 0 1 12 0" />
+      <circle cx="16.5" cy="9.5" r="2.4" />
+      <path d="M16.5 14.5a4.8 4.8 0 0 1 4.3 4.8" />
+    </template>
+
+    <!-- 文档 / 审计日志（管理台） -->
+    <template v-else-if="name === 'file'">
+      <path d="M14 3.5H7.2A2.2 2.2 0 0 0 5 5.7v12.6a2.2 2.2 0 0 0 2.2 2.2h9.6a2.2 2.2 0 0 0 2.2-2.2V8.5z" />
+      <path d="M14 3.5v5h5M8.5 12.5h7M8.5 16h5" />
+    </template>
+
     <!-- 日落 / 启程 -->
     <template v-else>
       <path d="M2.5 18.5h19" />

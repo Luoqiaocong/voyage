@@ -204,14 +204,26 @@ onMounted(load)
 
 <template>
   <div class="dash">
-    <p v-if="loading" class="dash__loading">加载中…</p>
+    <div v-if="loading" class="dash__skeleton" aria-label="正在加载概览数据">
+      <div class="dash__cards">
+        <div v-for="n in 5" :key="n" class="statcard statcard--skel">
+          <span class="sk-line sk-line--sm"></span>
+          <span class="sk-line sk-line--lg"></span>
+          <span class="sk-line sk-line--xs"></span>
+        </div>
+      </div>
+      <div class="card dash__panel">
+        <span class="sk-line sk-line--md"></span>
+        <div class="sk-chart"></div>
+      </div>
+    </div>
 
     <template v-else>
       <!-- 指标卡 -->
       <div class="dash__cards">
         <div v-for="c in cards" :key="c.label" class="statcard" :class="`statcard--${c.tone ?? 'plain'}`">
           <p class="statcard__label">{{ c.label }}</p>
-          <p class="statcard__value">{{ c.value }}</p>
+          <p class="statcard__value tabular-nums">{{ c.value }}</p>
           <!--
             较昨日涨跌：两个各自带箭头的量（具体数目 + 增减幅）。
             放在数值下方与 sub 同一行区，因为它是这张卡的补充信息，
@@ -230,7 +242,7 @@ onMounted(load)
         </div>
         <div class="statcard">
           <p class="statcard__label">今日成本估算</p>
-          <p class="statcard__value statcard__value--sm">{{ costText }}</p>
+          <p class="statcard__value statcard__value--sm tabular-nums">{{ costText }}</p>
           <p class="statcard__sub">按模型单价 × 用量估算</p>
         </div>
       </div>
@@ -391,32 +403,64 @@ onMounted(load)
 </template>
 
 <style scoped>
-.dash__loading { color: var(--text2); padding: 40px 0; text-align: center; }
+.dash__skeleton { display: flex; flex-direction: column; gap: 6px; }
+.statcard--skel { display: flex; flex-direction: column; gap: 10px; min-height: 112px; }
+.sk-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--panel2) 25%, var(--hairline) 45%, var(--panel2) 65%);
+  background-size: 300% 100%;
+  animation: dashSkel 1.3s ease infinite;
+}
+.sk-line--sm { width: 46%; }
+.sk-line--md { width: 28%; height: 14px; margin-bottom: 18px; }
+.sk-line--lg { width: 64%; height: 24px; }
+.sk-line--xs { width: 52%; height: 10px; }
+.sk-chart {
+  height: 180px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--panel2) 25%, var(--hairline) 45%, var(--panel2) 65%);
+  background-size: 300% 100%;
+  animation: dashSkel 1.3s ease infinite;
+}
+@keyframes dashSkel {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
 
 .dash__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 16px;
   margin-bottom: 20px;
 }
 .statcard {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-m);
-  padding: 16px 18px;
+  padding: 18px 20px;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
 }
-.statcard--primary { background: var(--grad-soft); border-color: transparent; }
-.statcard__label { font-size: 0.78rem; color: var(--text2); margin-bottom: 6px; }
+.statcard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.statcard--primary {
+  border-top: 2.5px solid var(--primary);
+}
+.statcard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin-bottom: 8px; }
 .statcard__value {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 1.62rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.15;
+  color: var(--text);
 }
-.statcard__value--sm { font-size: 1.05rem; }
-.statcard__sub { margin-top: 4px; font-size: 0.74rem; color: var(--text3); }
+.statcard__value--sm { font-size: 1.18rem; }
+.statcard__sub { margin-top: 6px; font-size: 0.75rem; color: var(--text3); }
 
 /* 较昨日涨跌行：紧贴数值下方，两个标签片带间距 */
 .statcard__cmp {
@@ -441,16 +485,31 @@ onMounted(load)
 .dash__panel-head h2 { font-size: 0.98rem; font-weight: 700; }
 .dash__scope { font-size: 0.75rem; color: var(--text3); font-family: var(--mono); }
 
-.dash__segments { display: flex; gap: 4px; }
-.seg {
-  padding: 5px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  font-size: 0.78rem;
-  color: var(--text2);
+.dash__segments {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
 }
-.seg--on { background: var(--primary-soft); color: var(--prim); border-color: transparent; font-weight: 650; }
+.seg {
+  padding: 5px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: var(--text2);
+  transition: background-color 0.16s, color 0.16s, box-shadow 0.16s;
+}
+.seg:hover { color: var(--text); }
+.seg--on {
+  background: var(--panel);
+  color: var(--prim);
+  font-weight: 650;
+  box-shadow: var(--shadow-sm);
+}
 
 .dash__charts {
   display: grid;
@@ -473,8 +532,17 @@ onMounted(load)
 }
 .dash__note { margin-top: 14px; font-size: 0.75rem; color: var(--text3); line-height: 1.5; }
 
-.health { display: flex; flex-direction: column; gap: 12px; }
-.health li { display: grid; grid-template-columns: 10px 68px 1fr; align-items: baseline; gap: 10px; }
+.health { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.health li {
+  display: grid;
+  grid-template-columns: 10px 68px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+}
 .health__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
 .health__dot.is-ok { background: var(--success); box-shadow: 0 0 0 3px rgba(72, 187, 120, 0.16); }
 .health__dot.is-bad { background: var(--danger); box-shadow: 0 0 0 3px rgba(224, 82, 82, 0.16); }

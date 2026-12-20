@@ -80,7 +80,19 @@ onMounted(load)
 
 <template>
   <div class="metrics">
-    <p v-if="loading" class="metrics__loading">加载中…</p>
+    <div v-if="loading" class="metrics__skeleton" aria-label="正在加载运行指标">
+      <div class="metrics__cards">
+        <div v-for="n in 4" :key="n" class="mcard mcard--skel">
+          <span class="sk-line sk-line--sm"></span>
+          <span class="sk-line sk-line--lg"></span>
+          <span class="sk-line sk-line--xs"></span>
+        </div>
+      </div>
+      <div class="card metrics__panel">
+        <span class="sk-line sk-line--md"></span>
+        <div class="sk-box"></div>
+      </div>
+    </div>
 
     <template v-else-if="snap && !snap.available">
       <p class="empty">指标暂不可用（Redis 读取失败）。</p>
@@ -150,7 +162,7 @@ onMounted(load)
         <header class="metrics__head">
           <h2>工具调用明细</h2>
         </header>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="工具调用明细">
           <table class="table">
             <thead>
               <tr>
@@ -166,12 +178,12 @@ onMounted(load)
             <tbody>
               <tr v-for="row in toolRows" :key="row.name">
                 <td class="table__mono">{{ row.name }}</td>
-                <td>{{ row.calls }}</td>
-                <td>{{ pct(row.hitRate) }}</td>
-                <td>{{ pct(row.errRate) }}</td>
-                <td class="table__mono">{{ row.p50 }}</td>
-                <td class="table__mono">{{ row.p95 }}</td>
-                <td class="table__mono">{{ row.avg }}</td>
+                <td class="tabular-nums">{{ row.calls }}</td>
+                <td class="tabular-nums">{{ pct(row.hitRate) }}</td>
+                <td class="tabular-nums">{{ pct(row.errRate) }}</td>
+                <td class="table__mono tabular-nums">{{ row.p50 }}</td>
+                <td class="table__mono tabular-nums">{{ row.p95 }}</td>
+                <td class="table__mono tabular-nums">{{ row.avg }}</td>
               </tr>
               <tr v-if="!toolRows.length">
                 <td colspan="7" class="table__empty">今日暂无工具调用</td>
@@ -221,29 +233,59 @@ onMounted(load)
 </template>
 
 <style scoped>
-.metrics__loading { color: var(--text2); padding: 40px 0; text-align: center; }
+.metrics__skeleton { display: flex; flex-direction: column; gap: 6px; }
+.mcard--skel { display: flex; flex-direction: column; gap: 10px; min-height: 106px; }
+.sk-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--panel2) 25%, var(--hairline) 45%, var(--panel2) 65%);
+  background-size: 300% 100%;
+  animation: metricsSkel 1.3s ease infinite;
+}
+.sk-line--sm { width: 46%; }
+.sk-line--md { width: 28%; height: 14px; margin-bottom: 16px; }
+.sk-line--lg { width: 60%; height: 24px; }
+.sk-line--xs { width: 58%; height: 10px; }
+.sk-box {
+  height: 160px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--panel2) 25%, var(--hairline) 45%, var(--panel2) 65%);
+  background-size: 300% 100%;
+  animation: metricsSkel 1.3s ease infinite;
+}
+@keyframes metricsSkel {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
 
 .metrics__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 16px;
   margin-bottom: 20px;
 }
 .mcard {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-m);
-  padding: 16px 18px;
+  padding: 18px 20px;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.18s, box-shadow 0.18s;
 }
-.mcard__label { font-size: 0.78rem; color: var(--text2); margin-bottom: 6px; }
+.mcard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.mcard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin-bottom: 8px; }
 .mcard__value {
   font-family: var(--font-display);
-  font-size: 1.45rem;
+  font-size: 1.56rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
 }
-.mcard__sub { margin-top: 4px; font-size: 0.74rem; color: var(--text3); }
+.mcard__sub { margin-top: 6px; font-size: 0.75rem; color: var(--text3); }
 
 .metrics__panel { padding: 20px 22px; margin-bottom: 20px; }
 .metrics__head {
@@ -252,44 +294,83 @@ onMounted(load)
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 .metrics__head h2 { font-size: 0.98rem; font-weight: 700; }
 .metrics__hint { font-size: 0.75rem; color: var(--text3); }
 
-.paths { display: flex; flex-wrap: wrap; gap: 24px; }
-.paths__item { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text2); }
+.paths { display: flex; flex-wrap: wrap; gap: 12px; }
+.paths__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+  font-size: 0.84rem;
+  color: var(--text2);
+}
 .paths__item strong { color: var(--text); font-family: var(--mono); }
 .paths__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
 .paths__dot--ok { background: var(--success); }
 .paths__dot--warn { background: var(--warn); }
 
-.table-wrap { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.table-wrap {
+  overflow: auto;
+  max-block-size: min(460px, 70vh);
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+}
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.84rem; }
+.table thead { position: sticky; top: 0; z-index: 1; }
 .table th {
   text-align: left;
   font-weight: 600;
   color: var(--text3);
-  font-size: 0.76rem;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+  padding: 11px 14px;
+  background: var(--panel2);
+  border-bottom: 1px solid var(--hairline);
   white-space: nowrap;
 }
-.table td { padding: 10px; border-bottom: 1px solid var(--hairline); }
+.table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color 0.14s;
+}
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover td { background: var(--panel2); }
 .table__mono { font-family: var(--mono); font-size: 0.8rem; }
 .table__empty { text-align: center; color: var(--text3); padding: 28px 0; }
 
 .metrics__note { margin-top: 12px; font-size: 0.74rem; color: var(--text3); line-height: 1.6; }
 
-.metrics__segments { display: flex; gap: 4px; }
-.seg {
-  padding: 5px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  font-size: 0.78rem;
-  color: var(--text2);
+.metrics__segments {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
 }
-.seg--on { background: var(--primary-soft); color: var(--prim); border-color: transparent; font-weight: 650; }
+.seg {
+  padding: 5px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: var(--text2);
+  transition: background-color 0.16s, color 0.16s, box-shadow 0.16s;
+}
+.seg:hover { color: var(--text); }
+.seg--on {
+  background: var(--panel);
+  color: var(--prim);
+  font-weight: 650;
+  box-shadow: var(--shadow-sm);
+}
 
 /*
  * 三张图固定三列：auto-fit 在容器约 800px 时会排成 2+1，

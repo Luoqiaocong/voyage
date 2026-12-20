@@ -15,6 +15,11 @@ const scrolled = ref(false)
 /** 首页与对话页本身已有明确主 CTA，顶栏不再放重复的「进入规划」主按钮，避免同屏双主按钮打架 */
 const showTopPlanCta = computed(() => route.path === '/itineraries')
 
+/** 仅首页首屏（未滚动且未开移动抽屉）采用沉浸式透明顶栏，滚动超过 24px 立刻切为实底磨砂，避免白字压浅底 */
+const isHome = computed(() => route.path === '/')
+const isAuthPage = computed(() => route.path === '/login' || route.path === '/forgot')
+const navOverHero = computed(() => isHome.value && !scrolled.value && !open.value)
+
 /**
  * 导航项配置。
  *
@@ -147,7 +152,15 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header class="nav" :class="{ 'nav--scrolled': scrolled, 'nav--open': open }">
+  <header
+    class="nav"
+    :class="{
+      'nav--scrolled': scrolled,
+      'nav--open': open,
+      'nav--home': isHome,
+      'nav--over-hero': navOverHero
+    }"
+  >
     <div class="nav__inner">
       <RouterLink to="/" class="brand" @click="close">
         <span class="brand__mark" aria-hidden="true">
@@ -277,13 +290,10 @@ onUnmounted(() => {
             </Transition>
           </div>
         </template>
-        <template v-else>
+        <template v-else-if="!isAuthPage">
           <!--
             未登录：只保留**一个**入口「开始规划」。
-            刻意**不放单独的「登录」按钮**：
-            两者都指向同一个登录页（那里可自由切换登录 / 注册），
-            并排放会让人以为有两条不同的路，而其实殊途同归。
-            只给一个明确的行动建议，是更干净的取舍。
+            已在登录/找回密码页时不重复显示指向 /login 的按钮。
           -->
           <RouterLink to="/login" class="btn btn-primary btn--sm" @click="close">
             开始规划
@@ -400,13 +410,10 @@ onUnmounted(() => {
             </div>
           </div>
         </template>
-        <template v-else>
+        <template v-else-if="!isAuthPage">
           <!--
             未登录：只保留**一个**入口「开始规划」。
-            刻意**不放单独的「登录」按钮**：
-            两者都指向同一个登录页（那里可自由切换登录 / 注册），
-            并排放会让人以为有两条不同的路，而其实殊途同归。
-            只给一个明确的行动建议，是更干净的取舍。
+            已在登录/找回密码页时不重复显示指向 /login 的按钮。
           -->
           <RouterLink to="/login" class="btn btn-primary btn--sm" @click="close">
             开始规划
@@ -425,14 +432,64 @@ onUnmounted(() => {
   background: var(--nav-bg);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   transition: box-shadow 0.3s, border-color 0.3s, background-color var(--t);
+}
+:root[data-theme='dark'] .nav {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
 }
 .nav--scrolled {
   box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
   border-bottom-color: var(--hairline);
 }
 :root[data-theme='dark'] .nav--scrolled { box-shadow: 0 6px 24px rgba(2, 8, 23, 0.5); }
+
+/* 仅首页首屏沉浸透明顶栏：scrollY > 24 立即回归正常磨砂底，绝不出现白字压浅底 */
+.nav--home {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.nav--over-hero {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+.nav--over-hero .brand__text {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(8, 20, 38, 0.36);
+}
+.nav--over-hero .brand__text em { color: #7dd3fc; }
+.nav--over-hero .brand:hover { background: rgba(255, 255, 255, 0.14); }
+.nav--over-hero .brand:hover .brand__text { color: #ffffff; }
+.nav--over-hero .nav__links a {
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 6px rgba(8, 20, 38, 0.3);
+}
+.nav--over-hero .nav__links a:hover,
+.nav--over-hero .nav__links a.router-link-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+.nav--over-hero :deep(.theme-btn) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+.nav--over-hero :deep(.theme-btn:hover) {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+.nav--over-hero .usermenu__btn,
+.nav--over-hero .nav__toggle {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.nav--over-hero .nav__toggle span { background: #ffffff; }
 
 .nav__inner {
   max-width: 1120px;
@@ -458,9 +515,9 @@ onUnmounted(() => {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   flex-shrink: 0;
-  padding: 5px 9px 5px 5px;
+  padding: 5px 10px 5px 5px;
   margin-left: -5px;
   border-radius: 12px;
   transition: background-color 0.2s ease;
@@ -579,7 +636,7 @@ onUnmounted(() => {
 .nav__links a:hover :deep(svg),
 .nav__links a.router-link-active :deep(svg) { opacity: 1; }
 
-/* 指示线贴在胶囊下沿内侧，比贴到导航栏底边更克制 */
+/* 指示线贴在胶囊下沿内侧，使用沉稳纯色主蓝 */
 .nav__links a::after {
   content: '';
   position: absolute;
@@ -588,7 +645,7 @@ onUnmounted(() => {
   bottom: 3px;
   height: 2px;
   border-radius: 2px;
-  background: var(--grad);
+  background: var(--prim);
   opacity: 0;
   transform: scaleX(0.4);
   transition: opacity 0.22s ease, transform 0.22s ease;

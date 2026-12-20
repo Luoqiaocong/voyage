@@ -235,9 +235,10 @@ const view = computed<ViewBlock[]>(() =>
 .mb {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   font-size: 0.94rem;
-  line-height: 1.78;
+  line-height: 1.72;
+  letter-spacing: 0.004em;
   color: var(--text);
 }
 
@@ -246,14 +247,17 @@ const view = computed<ViewBlock[]>(() =>
    原设计在标题左侧画了一道渐变竖线，实测显得杂乱——一段回答里
    往往有三四个小标题，每条都挂一道竖线，视觉噪音盖过了层次本身。 */
 .mb__h {
-  margin: 6px 0 0;
+  margin: 14px 0 0;
   font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1.6;
+  font-weight: 650;
+  line-height: 1.55;
+  color: var(--text);
 }
+.mb > .mb__h:first-child { margin-top: 2px; }
 .mb__h--1,
 .mb__h--2 {
-  font-size: 1.02rem;
+  font-size: 1.04rem;
+  letter-spacing: -0.01em;
 }
 
 .mb__hr {
@@ -275,8 +279,8 @@ const view = computed<ViewBlock[]>(() =>
 .mb__quote {
   margin: 0;
   padding: 10px 14px;
-  border-left: 3px solid var(--blue-300);
-  border-radius: 0 10px 10px 0;
+  border-left: 2px solid color-mix(in srgb, var(--prim) 45%, transparent);
+  border-radius: 0 12px 12px 0;
   background: var(--panel2);
   color: var(--text2);
   font-size: 0.92rem;
@@ -304,17 +308,24 @@ const view = computed<ViewBlock[]>(() =>
 /* ---------- 提示块 ---------- */
 .mb__tip {
   display: flex;
-  gap: 9px;
-  padding: 11px 14px;
-  border-radius: 10px;
-  background: var(--gold-soft);
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: #fffcf5;
   border: 1px solid rgba(214, 158, 46, 0.22);
+  border-left: 3px solid #d69e2e;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+:root[data-theme='dark'] .mb__tip {
+  background: rgba(214, 158, 46, 0.09);
+  border-color: rgba(251, 191, 36, 0.22);
+  border-left-color: #fbbf24;
 }
 .mb__tip p {
   margin: 0;
   font-size: 0.89rem;
   line-height: 1.7;
-  color: var(--gold-600);
+  color: var(--text2);
 }
 .mb__tip-icon {
   flex-shrink: 0;
@@ -334,7 +345,7 @@ const view = computed<ViewBlock[]>(() =>
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  padding: 7px 10px;
+  padding: 5px 8px;
   border-radius: 8px;
   line-height: 1.7;
   transition: background-color 0.18s;
@@ -354,64 +365,102 @@ const view = computed<ViewBlock[]>(() =>
   height: 5px;
   margin-top: 0.72em;
   border-radius: 50%;
-  background: var(--blue-300);
+  background: color-mix(in srgb, var(--prim) 55%, transparent);
 }
 .mb__item-body {
   min-width: 0;
 }
 .mb__item-body > b {
-  font-weight: 700;
-  color: var(--primary-deep);
+  font-weight: 650;
+  color: var(--text);
 }
 .mb__item-desc {
   color: var(--text2);
 }
 
-/* ---------- 行程片段（v2 卡片化呈现） ---------- */
+/* ---------- 行程片段（高对比微浮雕卡片质感） ---------- */
 .mb__trip {
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-m);
-  background: var(--panel);
-  box-shadow: var(--shadow-sm);
+  margin: 4px 0;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
   overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.mb__trip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(37, 99, 235, 0.16);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05), 0 12px 26px rgba(15, 23, 42, 0.06);
+}
+:root[data-theme='dark'] .mb__trip {
+  background: #162436;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+:root[data-theme='dark'] .mb__trip:hover {
+  border-color: rgba(96, 165, 250, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 .mb__trip-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--hairline);
+  gap: 12px;
+  padding: 14px 20px;
+  background: #fafbfd;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+:root[data-theme='dark'] .mb__trip-head {
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom-color: rgba(255, 255, 255, 0.07);
 }
 .mb__trip-tag {
   font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--ink-deep);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 .mb__trip-btn {
   padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  border: 1px solid transparent;
-  color: var(--prim);
+  border-radius: 9px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.16);
+  color: #2563eb;
   font-size: 0.78rem;
-  font-weight: 700;
-  transition: background-color 0.18s, border-color 0.18s, transform 0.18s;
+  font-weight: 600;
+  transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.18s, box-shadow 0.18s;
+}
+:root[data-theme='dark'] .mb__trip-btn {
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.24);
+  color: #93c5fd;
 }
 .mb__trip-btn:hover {
-  background: var(--blue-600);
+  background: linear-gradient(180deg, #2563eb 0%, #1e40af 100%);
+  border-color: transparent;
   color: #fff;
   transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
 }
 
-/* ---- 表格（v2 车次/比选卡片质感 + 等宽数字对齐） ---- */
+/* ---- 表格（高对比微浮雕卡片质感 + 等宽数字对齐） ---- */
 .mb__table-wrap {
   overflow-x: auto;
   margin: 6px 0;
-  background: var(--panel);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-m);
-  box-shadow: var(--shadow-sm);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.mb__table-wrap:hover {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05), 0 10px 22px rgba(15, 23, 42, 0.05);
+}
+:root[data-theme='dark'] .mb__table-wrap {
+  background: #162436;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 
 .mb__table {
@@ -423,61 +472,86 @@ const view = computed<ViewBlock[]>(() =>
 
 .mb__table th,
 .mb__table td {
-  padding: 11px 16px;
+  padding: 12px 18px;
   text-align: left;
   white-space: nowrap;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+:root[data-theme='dark'] .mb__table th,
+:root[data-theme='dark'] .mb__table td {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
 }
 
 .mb__table th {
-  background: var(--panel2);
-  font-weight: 700;
+  background: #fafbfd;
+  font-weight: 600;
   color: var(--text3);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
+  letter-spacing: 0.03em;
+}
+:root[data-theme='dark'] .mb__table th {
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .mb__table tbody tr:last-child td { border-bottom: none; }
-.mb__table tbody tr:hover { background: var(--primary-soft); }
+.mb__table tbody tr:hover { background: rgba(37, 99, 235, 0.04); }
+:root[data-theme='dark'] .mb__table tbody tr:hover { background: rgba(96, 165, 250, 0.08); }
 
 .mb__table-first {
   font-family: var(--mono);
-  font-weight: 800;
-  color: var(--ink-deep);
+  font-weight: 700;
+  color: var(--text);
 }
 
 .mb__days {
   list-style: none;
   margin: 0;
-  padding: 14px 18px 16px;
+  padding: 18px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 .mb__day {
   display: grid;
-  grid-template-columns: 58px 1fr;
-  gap: 12px;
+  grid-template-columns: 62px 1fr;
+  gap: 14px;
   align-items: start;
 }
+.mb__day + .mb__day {
+  padding-top: 16px;
+  border-top: 1px dashed rgba(15, 23, 42, 0.08);
+}
+:root[data-theme='dark'] .mb__day + .mb__day {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
 .mb__day-no {
-  font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 800;
-  color: #fff;
-  background: var(--blue-600);
-  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #1e40af;
+  background: #eff4ff;
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  border-radius: 8px;
   padding: 4px 0;
   text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+:root[data-theme='dark'] .mb__day-no {
+  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.18);
+  border-color: rgba(96, 165, 250, 0.25);
+  box-shadow: none;
 }
 .mb__day-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .mb__day-body b {
-  font-size: 0.87rem;
+  font-size: 0.9rem;
   font-weight: 650;
+  line-height: 1.5;
 }
 
 /* ---- 时段分组 ----
@@ -488,14 +562,14 @@ const view = computed<ViewBlock[]>(() =>
   flex-direction: column;
   gap: 2px;
   padding-left: 10px;
-  border-left: 2px solid var(--blue-100, var(--hairline));
+  border-left: 2px solid color-mix(in srgb, var(--prim) 22%, transparent);
 }
 .mb__slot-label {
   font-style: normal;
   font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--primary-deep);
-  letter-spacing: 0.02em;
+  font-weight: 650;
+  color: var(--prim);
+  letter-spacing: 0.06em;
 }
 .mb__slot-item {
   font-size: 0.86rem;

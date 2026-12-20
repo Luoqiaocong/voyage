@@ -643,12 +643,23 @@ onMounted(load)
 .bubble {
   position: relative;
   margin-bottom: 10px;
-  border-radius: 13px;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: var(--panel2);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
-.bubble:hover { transform: translateY(-1px); }
+.bubble:hover {
+  transform: translateY(-1px);
+  border-color: var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+}
 /* 展开时抬起来，与其它气泡区分 */
-.bubble--open { box-shadow: var(--shadow-lift); }
+.bubble--open {
+  background: var(--panel);
+  border-color: var(--prim);
+  box-shadow: var(--shadow-md);
+}
 
 .bubble__body {
   display: block;
@@ -665,11 +676,11 @@ onMounted(load)
 }
 .bubble__key {
   display: block;
-  margin-bottom: 2px;
-  font-size: 0.68rem;
+  margin-bottom: 3px;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.03em;
-  opacity: 0.62;   /* 用不透明度而不是固定灰：跟随气泡色走，更协调 */
+  color: var(--prim);
 }
 .bubble__value {
   display: block;
@@ -693,29 +704,23 @@ onMounted(load)
   border-radius: 13px;
 }
 
-/* ---------- 配色：6 组浅色循环 ---------- */
-.bubble--blue   { background: var(--blue-50);  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.06); }
-.bubble--cyan   { background: #eaf7fb;         box-shadow: 0 1px 2px rgba(14, 165, 233, 0.07); }
-.bubble--green  { background: #eefaf1;         box-shadow: 0 1px 2px rgba(56, 161, 105, 0.07); }
-.bubble--gold   { background: #fdf7e9;         box-shadow: 0 1px 2px rgba(214, 158, 46, 0.08); }
-.bubble--violet { background: #f5f1fe;         box-shadow: 0 1px 2px rgba(139, 92, 246, 0.07); }
-.bubble--amber  { background: #fff6ec;         box-shadow: 0 1px 2px rgba(217, 119, 6, 0.07); }
-
-/* 悬停加深一档：用同色系阴影而不是加边框，避免整体发灰 */
-.bubble--blue:hover   { box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14); }
-.bubble--cyan:hover   { box-shadow: 0 4px 12px rgba(14, 165, 233, 0.14); }
-.bubble--green:hover  { box-shadow: 0 4px 12px rgba(56, 161, 105, 0.14); }
-.bubble--gold:hover   { box-shadow: 0 4px 12px rgba(214, 158, 46, 0.16); }
-.bubble--violet:hover { box-shadow: 0 4px 12px rgba(139, 92, 246, 0.14); }
-.bubble--amber:hover  { box-shadow: 0 4px 12px rgba(217, 119, 6, 0.14); }
-
-/* 深色主题：浅底在暗背景上发闷，改半透明底 */
-:root[data-theme='dark'] .bubble--blue   { background: rgba(37, 99, 235, 0.16); }
-:root[data-theme='dark'] .bubble--cyan   { background: rgba(14, 165, 233, 0.16); }
-:root[data-theme='dark'] .bubble--green  { background: rgba(56, 161, 105, 0.16); }
-:root[data-theme='dark'] .bubble--gold   { background: rgba(214, 158, 46, 0.16); }
-:root[data-theme='dark'] .bubble--violet { background: rgba(139, 92, 246, 0.16); }
-:root[data-theme='dark'] .bubble--amber  { background: rgba(217, 119, 6, 0.16); }
+/* ---------- 克制中性风格：取消高饱和彩虹糖果底色，保留清晰层次 ---------- */
+.bubble--blue,
+.bubble--cyan,
+.bubble--green,
+.bubble--gold,
+.bubble--violet,
+.bubble--amber {
+  background: var(--panel2);
+}
+.bubble--blue:hover,
+.bubble--cyan:hover,
+.bubble--green:hover,
+.bubble--gold:hover,
+.bubble--violet:hover,
+.bubble--amber:hover {
+  background: var(--panel);
+}
 
 /* ---------- 右上角「×」：删整条，常驻 ---------- */
 .bubble__del {

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/AppNavbar.vue'
+import AppFooter from '@/components/AppFooter.vue'
 import BackToTop from '@/components/BackToTop.vue'
 import SharePanel from '@/components/SharePanel.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
@@ -266,7 +267,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div>
+  <div class="it-page">
     <AppNavbar />
     <main id="main" tabindex="-1">
       <div class="container page">
@@ -541,11 +542,20 @@ onUnmounted(() => {
       </template>
     </Teleport>
 
+    <AppFooter />
     <BackToTop />
   </div>
 </template>
 
 <style scoped>
+.it-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.it-page > main {
+  flex: 1;
+}
 .it-count {
   display: inline-flex;
   align-items: center;
@@ -630,8 +640,8 @@ onUnmounted(() => {
 }
 .it-filter:hover { border-color: var(--blue-300); color: var(--text); }
 .it-filter.is-active {
-  background: var(--prim);
-  border-color: var(--prim);
+  background: var(--primary);
+  border-color: var(--primary);
   color: #fff;
   font-weight: 600;
 }
@@ -668,7 +678,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-l);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
@@ -870,7 +880,6 @@ onUnmounted(() => {
 .trip__foot {
   margin-top: auto;
   padding-top: 14px;
-  margin-top: 14px;
   border-top: 1px solid var(--hairline);
   display: flex;
   align-items: center;

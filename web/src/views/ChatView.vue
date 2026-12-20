@@ -1489,16 +1489,26 @@ watch(streaming, (v) => {
 </template>
 
 <style scoped>
-.chat-page { height: 100vh; display: flex; flex-direction: column; position: relative; z-index: 1; background: var(--bg); }
+.chat-page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+  background: #f5f6f8;
+}
+:root[data-theme='dark'] .chat-page {
+  background: #0d1622;
+}
 
 .chat-main {
   flex: 1;
   min-height: 0;
   display: grid;
-  --side-w: 276px;
+  --side-w: 288px;
   --divider-w: 1px;
   grid-template-columns: var(--side-w) var(--divider-w) 1fr;
-  background: var(--bg);
+  background: transparent;
   position: relative;
   z-index: 1;
   transition: grid-template-columns 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -1517,13 +1527,16 @@ watch(streaming, (v) => {
 
 /* ==================== 侧边栏 ==================== */
 .chat-side {
-  background: var(--panel2);
+  background: #f1f3f5;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
   position: relative;
   min-width: 0;
+}
+:root[data-theme='dark'] .chat-side {
+  background: #0b121c;
 }
 
 /*
@@ -1610,7 +1623,10 @@ watch(streaming, (v) => {
 .chat-divider {
   width: 100%;
   height: 100%;
-  background: var(--border);
+  background: rgba(15, 23, 42, 0.07);
+}
+:root[data-theme='dark'] .chat-divider {
+  background: rgba(255, 255, 255, 0.07);
 }
 /*
  * ⚠️ 这里原有两条规则已删除：
@@ -1636,24 +1652,48 @@ watch(streaming, (v) => {
    所以这里是「实心大按钮」，不是图标按钮 —— 它也是侧栏里唯一的主操作。
    ============================================================ */
 .side-new {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 0 14px 12px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: var(--grad);
+  margin: 2px 14px 16px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
-  box-shadow: 0 6px 16px var(--glow);
-  transition: transform 0.2s, filter 0.2s, box-shadow 0.2s;
+  letter-spacing: 0.015em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 6px rgba(30, 64, 175, 0.2),
+    0 6px 16px rgba(37, 99, 235, 0.14);
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s, background 0.2s;
+}
+.side-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.16) 50%, transparent 78%);
+  transform: translateX(-125%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
 }
 .side-new:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: saturate(1.08);
-  box-shadow: 0 10px 22px var(--glow);
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%);
+  transform: translateY(-1px) scale(1.01);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 12px rgba(30, 64, 175, 0.26),
+    0 10px 22px rgba(37, 99, 235, 0.16);
+}
+.side-new:hover:not(:disabled)::after {
+  transform: translateX(125%);
+}
+.side-new:active:not(:disabled) {
+  transform: translateY(0) scale(0.995);
 }
 .side-new:disabled {
   opacity: 0.55;
@@ -1674,25 +1714,22 @@ watch(streaming, (v) => {
   padding-bottom: 10px;
 }
 .conv-group + .conv-group {
-  /* 组间留白比组内项距更大，读起来才是「一组一组」而不是一长条 */
-  margin-top: 14px;
+  margin-top: 18px;
 }
-/*
- * 组标题：小、灰、不抢视线，但要在滚动时能当锚点用。
- * 用 sticky 吸在滚动容器顶部 —— 会话多时用户滚到一半仍知道当前在哪一组。
- * 背景必须与侧栏底色一致，否则吸顶时会透出下面的列表项。
- */
 .conv-group__label {
   position: sticky;
   top: 0;
   z-index: 1;
   margin: 0;
-  padding: 6px 14px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  padding: 8px 16px 5px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
   color: var(--text3);
-  background: var(--panel2);
+  background: #f1f3f5;
+}
+:root[data-theme='dark'] .conv-group__label {
+  background: #0b121c;
 }
 
 /* ============================================================
@@ -1707,7 +1744,7 @@ watch(streaming, (v) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 12px 10px;
+  padding: 12px 14px 10px;
 }
 .side-acts {
   display: flex;
@@ -1720,9 +1757,9 @@ watch(streaming, (v) => {
 .side-act {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text2);
@@ -1753,13 +1790,14 @@ watch(streaming, (v) => {
 
 /* 会话条数：让用户对「攒了多少」有概念 */
 .chat-side__count {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text3);
-  background: var(--panel2);
-  border-radius: 20px;
-  padding: 1px 7px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 
 /*
@@ -1777,14 +1815,14 @@ watch(streaming, (v) => {
    两行截断：一行放不下多少信息，三行又会让每项太高、列表变长 */
 .conv-item__sum {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 0.76rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  line-height: 1.55;
   color: var(--text3);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 /* ---- 内联重命名输入框 ----
@@ -1797,8 +1835,8 @@ watch(streaming, (v) => {
   border-radius: 6px;
   background: var(--panel);
   color: var(--text);
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 600;
   font-family: inherit;
   line-height: 1.5;
   outline: none;
@@ -1878,76 +1916,91 @@ watch(streaming, (v) => {
 .chat-side__list {
   list-style: none;
   margin: 0;
-  padding: 10px;
+  padding: 4px 10px 8px;
   overflow-y: auto;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .conv-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 11px;
+  gap: 8px;
+  padding: 11px 12px 11px 15px;
+  border-radius: 12px;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
-  /* 按钮元素的重置：抹掉浏览器默认外观，与原先的 li 视觉保持一致 */
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   width: 100%;
   background: transparent;
   font: inherit;
   color: inherit;
   text-align: left;
 }
-.conv-item:hover { background: var(--panel); }
+.conv-item:hover { background: rgba(255, 255, 255, 0.76); }
+:root[data-theme='dark'] .conv-item:hover { background: rgba(255, 255, 255, 0.05); }
 /* 键盘聚焦要有可见指示，否则 Tab 过去看不出焦点在哪 */
 .conv-item:focus-visible {
   outline: 2px solid var(--prim);
   outline-offset: -2px;
 }
 .conv-item--active {
-  background: var(--panel);
-  border-color: var(--border);
-  box-shadow: var(--shadow-sm);
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+}
+.conv-item--active:hover { background: #ffffff; }
+:root[data-theme='dark'] .conv-item--active,
+:root[data-theme='dark'] .conv-item--active:hover {
+  background: #162334;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 
-/* 当前会话左侧的地图钉，比纯色条更有旅行意味 */
+/* 当前会话左侧细指示条：柔和克制，避免大块蓝底 */
 .conv-item__pin {
   position: absolute;
-  left: -3px;
+  left: 5px;
   top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--prim);
+  width: 3px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 99px;
+  background: #2563eb;
   opacity: 0;
-  transform: scale(0.4);
+  transform: scaleY(0.4);
   transition: opacity 0.2s, transform 0.2s;
 }
-.conv-item--active .conv-item__pin { opacity: 1; transform: scale(1); }
+:root[data-theme='dark'] .conv-item__pin {
+  background: #60a5fa;
+}
+.conv-item--active .conv-item__pin { opacity: 1; transform: scaleY(1); }
 
 .conv-item__main { flex: 1; min-width: 0; }
 
 .conv-item__title {
   display: block;
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 550;
+  line-height: 1.45;
+  color: var(--text2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.18s ease;
 }
+.conv-item:hover .conv-item__title { color: var(--text); }
+.conv-item--active .conv-item__title { color: var(--text); font-weight: 650; }
 .conv-item__meta {
   display: flex;
   align-items: center;
   gap: 7px;
   margin-top: 3px;
 }
-.conv-item__time { font-size: 0.68rem; color: var(--text3); font-family: var(--mono); }
+.conv-item__time { font-size: 0.66rem; color: var(--text3); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .conv-item__wip {
   font-size: 0.64rem;
   color: var(--gold-600);
@@ -1956,12 +2009,19 @@ watch(streaming, (v) => {
   border-radius: 4px;
 }
 
-.conv-item__ops { display: none; gap: 2px; flex-shrink: 0; }
-.conv-item:hover .conv-item__ops { display: flex; }
+.conv-item__ops {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.conv-item:hover .conv-item__ops,
+.conv-item:focus-within .conv-item__ops { opacity: 1; }
 
 .icon-btn {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 7px;
   color: var(--text3);
   font-size: 0.78rem;
@@ -1969,17 +2029,24 @@ watch(streaming, (v) => {
   place-items: center;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
-.icon-btn:hover { background: var(--panel); color: var(--text); }
+.icon-btn:hover { background: var(--panel2); color: var(--text); }
 .icon-btn--danger:hover { color: var(--danger); background: rgba(229, 72, 77, 0.1); }
 
-/* ==================== 主体 ==================== */
+/* ==================== 主体（暖中性柔光画布，衬托纯白卡片层级） ==================== */
 .chat-body {
   display: flex;
   flex-direction: column;
   min-height: 0;
   position: relative;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse 78% 58% at 50% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(247, 248, 250, 0.72) 52%, transparent 100%),
+    linear-gradient(180deg, #f7f8fa 0%, #f4f5f8 100%);
   overflow: hidden;
+}
+:root[data-theme='dark'] .chat-body {
+  background:
+    radial-gradient(ellipse 78% 58% at 50% 14%, rgba(30, 52, 78, 0.44) 0%, transparent 72%),
+    linear-gradient(180deg, #0f1824 0%, #0c141f 100%);
 }
 
 /*
@@ -2028,20 +2095,29 @@ watch(streaming, (v) => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  padding: 16px 16px 15px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-m);
-  background: var(--panel);
+  gap: 8px;
+  padding: 20px 20px 18px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
   text-align: left;
-  transition: border-color 0.18s, background-color 0.18s, transform 0.18s,
-    box-shadow 0.18s;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.2s;
 }
 .guide-card:hover {
-  border-color: var(--blue-200);
-  background: var(--blue-50);
+  border-color: rgba(37, 99, 235, 0.26);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05), 0 12px 24px rgba(15, 23, 42, 0.06);
+}
+:root[data-theme='dark'] .guide-card {
+  background: #162436;
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme='dark'] .guide-card:hover {
+  border-color: rgba(96, 165, 250, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
 }
 .guide-card:focus-visible {
   outline: 2px solid var(--prim);
@@ -2071,7 +2147,7 @@ watch(streaming, (v) => {
 .jump-bottom {
   position: absolute;
   right: 18px;
-  bottom: 84px;        /* 让开输入区高度 */
+  bottom: 178px;       /* 让开输入区高度（含快捷芯片行） */
   z-index: 5;
   display: inline-flex;
   align-items: center;
@@ -2087,7 +2163,7 @@ watch(streaming, (v) => {
   transition: background-color 0.18s, transform 0.18s, box-shadow 0.18s;
 }
 .jump-bottom:hover {
-  background: var(--blue-50);
+  background: var(--primary-soft);
   transform: translateY(-1px);
   box-shadow: 0 10px 24px rgba(37, 99, 235, 0.2);
 }
@@ -2124,7 +2200,7 @@ watch(streaming, (v) => {
 
 /* 窄屏隐藏文案，只留图标，避免遮挡内容 */
 @media (max-width: 640px) {
-  .jump-bottom { padding: 9px; right: 12px; bottom: 78px; }
+  .jump-bottom { padding: 9px; right: 12px; bottom: 160px; }
   .jump-bottom__text { display: none; }
 }
 
@@ -2133,26 +2209,34 @@ watch(streaming, (v) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 24px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  gap: 16px;
+  padding: 15px clamp(22px, 4.5vw, 44px);
+  background: rgba(247, 248, 250, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   flex-shrink: 0;
 }
+:root[data-theme='dark'] .chat-toolbar {
+  background: rgba(15, 24, 36, 0.84);
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
 
-/* 标题与状态竖排：标题是「在哪」，状态是「到哪一步了」 */
+/* 标题与状态竖排：大标题字重 600 更清晰，副状态弱化 */
 .chat-toolbar__id {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
 
 .chat-toolbar__title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.98rem;
+  font-weight: 600;
+  font-size: 1.08rem;
+  letter-spacing: -0.015em;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2162,8 +2246,14 @@ watch(streaming, (v) => {
 .tstatus {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.73rem;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+  font-size: 0.72rem;
+  line-height: 1.5;
   color: var(--text3);
   white-space: nowrap;
   overflow: hidden;
@@ -2179,10 +2269,14 @@ watch(streaming, (v) => {
 /* 可提取：成功色，暗示「现在可以操作了」 */
 .tstatus--ready {
   color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, transparent);
+  border-color: color-mix(in srgb, var(--success) 22%, transparent);
 }
 /* 生成中：主题色 + 呼吸，与消息区的流式提示呼应 */
 .tstatus--busy {
   color: var(--prim);
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--prim) 22%, transparent);
 }
 .tstatus--busy .tstatus__dot {
   animation: tstatusPulse 1.4s ease-in-out infinite;
@@ -2206,7 +2300,7 @@ watch(streaming, (v) => {
   gap: 7px;
   padding: 8px 15px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   background: var(--panel);
   color: var(--text2);
   font-size: 0.82rem;
@@ -2224,31 +2318,34 @@ watch(streaming, (v) => {
 .tool-btn:hover:not(:disabled) :deep(svg) { color: var(--prim); }
 .tool-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* 主操作（提取行程）：清晰实心主蓝胶囊，与 v2 视觉层级统一 */
+/* 主操作（提取行程）：沉稳深蓝微渐变 + 细腻内高光 */
 .tool-btn--accent {
-  border-color: var(--prim);
-  background: var(--prim);
+  border-color: transparent;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #fff;
   font-weight: 600;
+  border-radius: 10px;
+  padding: 9px 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 6px rgba(30, 64, 175, 0.22);
 }
 .tool-btn--accent :deep(svg) { color: #fff; }
 .tool-btn--accent:hover:not(:disabled) {
-  background: var(--prim-hover);
-  border-color: var(--prim-hover);
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%);
+  border-color: transparent;
   color: #fff;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 16px rgba(30, 64, 175, 0.28);
 }
 .tool-btn--accent:hover:not(:disabled) :deep(svg) { color: #fff; }
-
-/* 流式阶段条的样式已随该组件一并移除。
-   它曾是夹在工具条与消息区之间的一条通栏强调色横条，与消息区的等待块
-   重复表达同一件事，且出现/消失会推挤消息区。相关规则
-   （.phase / .phase__wave / keyframes wave / phase-enter|leave）全部删除，
-   避免留下永不命中的死样式。 */
 
 .chat-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 22px 20px;
+  padding: 32px clamp(24px, 5vw, 60px) 24px;
   scroll-behavior: smooth;
 }
 
@@ -2342,10 +2439,10 @@ watch(streaming, (v) => {
 }
 
 @media (max-width: 560px) {
-  .chat-toolbar { padding: 10px 12px; gap: 8px; }
+  .chat-toolbar { padding: 10px 14px; gap: 8px; }
   .chat-toolbar__title { font-size: 0.9rem; }
   .chat-toolbar__status { display: none; }
-  .chat-scroll { padding: 18px 14px; }
+  .chat-scroll { padding: 20px 14px 12px; }
   .tool-btn { flex-shrink: 0; }
 }
 </style>

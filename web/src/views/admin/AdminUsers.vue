@@ -104,7 +104,14 @@ watch(keyword, () => {
 })
 
 // 卸载时清理挂起的防抖请求，避免离开后台后仍触发一次列表加载
+function onDocKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && (detail.value || detailLoading.value)) {
+    closeDetail()
+  }
+}
+
 onUnmounted(() => {
+  document.removeEventListener('keydown', onDocKeydown)
   if (searchTimer) {
     clearTimeout(searchTimer)
     searchTimer = null
@@ -214,6 +221,7 @@ function closeDetail() {
 }
 
 onMounted(async () => {
+  document.addEventListener('keydown', onDocKeydown)
   // 管理台入口依赖 role，进入本页前先确保用户信息已加载，否则「自己」判断会失效
   await me.fetchUserInfo(true)
   // 写权限以后端 /admin/me 为准，不在前端按角色名推断 ——
@@ -254,7 +262,7 @@ onMounted(async () => {
 
     <!-- 列表 -->
     <div class="card users__panel">
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="用户管理列表">
         <table class="table">
           <thead>
             <tr>
@@ -340,10 +348,10 @@ onMounted(async () => {
               </td>
             </tr>
             <tr v-if="!loading && !items.length">
-              <td colspan="7" class="table__empty">没有符合条件的用户</td>
+              <td colspan="6" class="table__empty">没有符合条件的用户</td>
             </tr>
             <tr v-if="loading">
-              <td colspan="7" class="table__empty">加载中…</td>
+              <td colspan="6" class="table__empty">加载中…</td>
             </tr>
           </tbody>
         </table>
@@ -360,11 +368,18 @@ onMounted(async () => {
     </div>
 
     <!-- 详情抽屉 -->
-    <div v-if="detailLoading || detail" class="drawer" @click.self="closeDetail">
+    <div
+      v-if="detailLoading || detail"
+      class="drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="user-drawer-title"
+      @click.self="closeDetail"
+    >
       <div class="drawer__panel">
         <header class="drawer__head">
-          <h3>用户详情</h3>
-          <button class="drawer__close" aria-label="关闭" @click="closeDetail">×</button>
+          <h3 id="user-drawer-title">用户详情</h3>
+          <button class="drawer__close" type="button" aria-label="关闭用户详情" @click="closeDetail">×</button>
         </header>
         <p v-if="detailLoading" class="drawer__loading">加载中…</p>
         <dl v-else-if="detail" class="kv">
@@ -373,12 +388,21 @@ onMounted(async () => {
           <div><dt>昵称</dt><dd>{{ detail.username ?? '—' }}</dd></div>
           <div>
             <dt>角色</dt>
-            <dd>{{ roleLabel(detail.role) }}</dd>
+            <dd>
+              <span class="tag" :class="roleMeta(detail.role).cls">{{ roleLabel(detail.role) }}</span>
+            </dd>
           </div>
-          <div><dt>状态</dt><dd>{{ detail.is_active ? '已启用' : '已禁用' }}</dd></div>
+          <div>
+            <dt>状态</dt>
+            <dd>
+              <span class="tag" :class="detail.is_active ? 'tag--ok' : 'tag--off'">
+                {{ detail.is_active ? '已启用' : '已禁用' }}
+              </span>
+            </dd>
+          </div>
           <div><dt>注册时间</dt><dd class="table__mono">{{ formatDateTime(detail.created_at) }}</dd></div>
-          <div><dt>会话数</dt><dd>{{ detail.conversation_count }}</dd></div>
-          <div><dt>行程数</dt><dd>{{ detail.itinerary_count }}</dd></div>
+          <div><dt>会话数</dt><dd class="tabular-nums">{{ detail.conversation_count }}</dd></div>
+          <div><dt>行程数</dt><dd class="tabular-nums">{{ detail.itinerary_count }}</dd></div>
         </dl>
       </div>
     </div>
@@ -391,37 +415,61 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
-.toolbar__search { flex: 1 1 220px; min-width: 180px; }
-.toolbar__select { flex: 0 0 130px; }
-.toolbar__count { font-size: 0.8rem; color: var(--text3); margin-left: auto; }
+.toolbar__search {
+  flex: 1 1 240px;
+  min-width: 180px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border-width: 1px;
+  font-size: 0.86rem;
+}
+.toolbar__select {
+  flex: 0 0 136px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border-width: 1px;
+  font-size: 0.85rem;
+}
+.toolbar__count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text3);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
 
 .users__panel { padding: 0; overflow: hidden; }
 
-/* 横向滚动仅作为兜底（例如窗口被拖得极窄），不再依赖它来显示完整表格。
-   实测修复前表格最小宽 916px > 容器可用 888px，必然出滚动条。 */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow: auto; max-block-size: min(640px, 72vh); }
 .table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.85rem;
-  /* fixed 让列宽由表格算法分配而不是由内容撑开，
-     配合下面的列宽声明，长邮箱就不会把整列顶宽。 */
   table-layout: fixed;
 }
+.table thead { position: sticky; top: 0; z-index: 1; }
 .table th {
   text-align: left;
   font-weight: 600;
   color: var(--text3);
   font-size: 0.75rem;
-  /* 内边距由 14px 收到 11px：6 列共省约 36px */
-  padding: 12px 11px;
-  border-bottom: 1px solid var(--border);
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--hairline);
   white-space: nowrap;
   background: var(--panel2);
 }
-.table td { padding: 12px 11px; border-bottom: 1px solid var(--hairline); }
+.table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color 0.14s;
+}
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover td { background: var(--panel2); }
 
 /* 列宽分配：把富余留给邮箱，其余按内容固定 */
 .table th:nth-child(1), .table td:nth-child(1) { width: auto; }        /* 邮箱：占剩余 */
@@ -451,15 +499,13 @@ onMounted(async () => {
 .tag {
   display: inline-block;
   font-size: 0.72rem;
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
   font-weight: 600;
   white-space: nowrap;
 }
-.tag--admin { background: rgba(56, 161, 105, 0.13); color: var(--green-600); }
-.tag--user { background: var(--surface-soft); color: var(--text2); }
-/* 超级管理员用主题蓝突出：它是唯一能改动数据的角色，
-   与绿色的只读管理员在扫视时应能立刻区分 */
+.tag--admin { background: rgba(56, 161, 105, 0.13); color: var(--success); }
+.tag--user { background: var(--panel2); color: var(--text2); border: 1px solid var(--hairline); }
 .tag--super { background: var(--primary-soft); color: var(--prim); font-weight: 700; }
 .tag--ok { background: rgba(72, 187, 120, 0.14); color: var(--success); }
 .tag--off { background: rgba(224, 82, 82, 0.13); color: var(--danger); }
@@ -483,33 +529,55 @@ onMounted(async () => {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(15, 23, 42, 0.42);
+  background: rgba(11, 28, 48, 0.45);
+  backdrop-filter: blur(4px);
   display: flex;
   justify-content: flex-end;
 }
 .drawer__panel {
-  width: min(380px, 92vw);
+  width: min(400px, 92vw);
   background: var(--panel);
+  border-left: 1px solid var(--hairline);
   height: 100%;
-  padding: 22px;
+  padding: 24px;
   overflow-y: auto;
   box-shadow: var(--shadow-lift);
 }
-.drawer__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.drawer__head h3 { font-size: 1rem; font-weight: 700; }
-.drawer__close {
-  border: none;
-  background: transparent;
-  font-size: 1.5rem;
-  line-height: 1;
-  color: var(--text3);
-  padding: 0 4px;
+.drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--hairline);
 }
-.drawer__close:hover { color: var(--text); }
+.drawer__head h3 { font-size: 1.05rem; font-weight: 750; }
+.drawer__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  background: var(--panel2);
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--text2);
+  display: grid;
+  place-items: center;
+  transition: color 0.16s, border-color 0.16s;
+}
+.drawer__close:hover { color: var(--text); border-color: var(--prim); }
 .drawer__loading { color: var(--text3); font-size: 0.85rem; }
 
-.kv { display: flex; flex-direction: column; gap: 14px; }
-.kv > div { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
-.kv dt { font-size: 0.8rem; color: var(--text3); flex-shrink: 0; }
-.kv dd { font-size: 0.86rem; text-align: right; word-break: break-all; }
+.kv { display: flex; flex-direction: column; margin: 0; }
+.kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.kv > div:last-child { border-bottom: none; }
+.kv dt { font-size: 0.82rem; color: var(--text3); flex-shrink: 0; }
+.kv dd { margin: 0; font-size: 0.86rem; font-weight: 550; text-align: right; word-break: break-all; }
 </style>

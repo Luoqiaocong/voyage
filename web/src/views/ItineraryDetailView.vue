@@ -522,128 +522,232 @@ function cancelEdit() {
             <SharePanel :itinerary-id="id" />
           </div>
 
-          <!-- ==================== 悬浮概览卡片组 ==================== -->
-          <section v-show="!editing" class="ov-float">
-            <div class="ov__card ov__card--dest">
-              <p class="ov__label">
-                <TravelIcon name="compass" :size="14" />目的地与节奏
-              </p>
-              <p class="ov__dest">{{ detail.plan.destination }}</p>
-              <p class="ov__meta tabular-nums">
-                <span class="ov__days">{{ detail.plan.days }} 天</span>
-                <template v-if="detail.plan.budget != null">
-                  <span class="ov__dot" aria-hidden="true">·</span>
-                  <span>总预算 ¥{{ detail.plan.budget.toLocaleString() }}</span>
-                </template>
-              </p>
-            </div>
+          <!-- ==================== 展示态 2:1 双栏：左时间线 / 右吸顶信息栏 ==================== -->
+          <div v-if="!editing" class="detail-layout">
+            <div class="detail-main">
+            <!-- ==================== 吸顶天数锚点栏 ==================== -->
+            <nav
+              v-if="!editing && groupedDays.length > 1"
+              class="day-nav"
+              aria-label="按天快速跳转"
+            >
+              <button
+                v-for="entry in groupedDays"
+                :key="entry.day.day_no"
+                type="button"
+                class="day-nav__pill"
+                :class="{ 'is-active': activeDayNo === entry.day.day_no }"
+                @click="scrollToDay(entry.day.day_no)"
+              >
+                <strong class="tabular-nums">Day {{ entry.day.day_no }}</strong>
+                <span>{{ entry.day.theme }}</span>
+              </button>
+            </nav>
 
-            <div class="ov__card">
-              <p class="ov__label">
-                <TravelIcon name="train" :size="14" />往返交通
-              </p>
-              <template v-if="detailTransport.primary">
-                <div class="ticket">
-                  <div class="ticket__route">
-                    <span v-if="detailTransport.primary.from" class="ticket__station">
-                      {{ detailTransport.primary.from }}
-                    </span>
-                    <TravelIcon name="arrow-right" :size="13" class="ticket__arrow" />
-                    <span v-if="detailTransport.primary.to" class="ticket__station">
-                      {{ detailTransport.primary.to }}
-                    </span>
-                    <span v-if="detailTransport.primary.trainNo" class="ticket__no">
-                      {{ detailTransport.primary.trainNo }}
-                    </span>
-                    <span v-if="detailTransport.primary.recommended" class="ticket__rec">推荐</span>
-                  </div>
-                  <div class="ticket__facts tabular-nums">
-                    <span v-if="detailTransport.primary.depart" class="ticket__time">
-                      {{ detailTransport.primary.depart }} – {{ detailTransport.primary.arrive }}
-                    </span>
-                    <span v-if="detailTransport.primary.seat" class="ticket__seat">
-                      {{ detailTransport.primary.seat }}
-                    </span>
-                    <span v-if="detailTransport.primary.price" class="ticket__price">
-                      {{ detailTransport.primary.price }}
-                    </span>
-                  </div>
-
-                  <ul v-if="detailTransport.alternatives.length" class="ticket__alts">
-                    <li v-for="(alt, ai) in detailTransport.alternatives" :key="ai" class="ticket__alt tabular-nums">
-                      <span class="ticket__alt-label">备选</span>
-                      <span v-if="alt.trainNo" class="ticket__alt-no">{{ alt.trainNo }}</span>
-                      <span v-if="alt.depart" class="ticket__alt-time">{{ alt.depart }}–{{ alt.arrive }}</span>
-                      <span v-if="alt.to" class="ticket__alt-to">{{ alt.to }}</span>
-                      <span v-if="alt.price" class="ticket__alt-price">{{ alt.price }}</span>
-                    </li>
-                  </ul>
+            <!-- ==================== 每日竖向时间线 ==================== -->
+            <section
+              v-for="entry in groupedDays"
+              v-show="!editing"
+              :id="'day-' + entry.day.day_no"
+              :key="entry.day.day_no"
+              class="day-block"
+            >
+              <header class="day-block__head">
+                <span class="day-pill tabular-nums">Day {{ entry.day.day_no }}</span>
+                <div>
+                  <h2 class="day-block__theme">{{ entry.day.theme }}</h2>
+                  <p class="day-block__date tabular-nums">{{ entry.day.date || '第 ' + entry.day.day_no + ' 天' }}</p>
                 </div>
-              </template>
-              <p v-else class="ov__plain">{{ detail.plan.transport || '未指定往返方式' }}</p>
-            </div>
+              </header>
 
-            <div v-if="detail.plan.accommodation" class="ov__card">
-              <p class="ov__label">
-                <TravelIcon name="bed" :size="14" />住宿建议
-              </p>
-              <p class="ov__stay-name">{{ detail.plan.accommodation.name }}</p>
-              <p v-if="detail.plan.accommodation.description" class="ov__stay-desc">
-                {{ detail.plan.accommodation.description }}
-              </p>
-              <p class="ov__stay-facts tabular-nums">
-                <span v-if="detail.plan.accommodation.cost" class="ov__cost">
-                  ¥{{ detail.plan.accommodation.cost }} / 晚
-                </span>
-                <span v-if="detail.plan.accommodation.note" class="ov__stay-note">
-                  {{ detail.plan.accommodation.note }}
-                </span>
-              </p>
-            </div>
+              <div class="timeline">
+                <template v-for="(grp, gi) in entry.groups" :key="gi">
+                  <div
+                    v-for="(item, ii) in grp.enriched"
+                    :key="`${gi}-${ii}`"
+                    class="tl-row"
+                  >
+                    <!-- 左侧时段列 -->
+                    <div class="tl-slot">
+                      <span v-if="ii === 0 && grp.label" class="tl-slot__tag">{{ grp.label }}</span>
+                    </div>
 
-            <div v-if="detail.plan.preferences?.length" class="ov__card">
-              <p class="ov__label">
-                <TravelIcon name="star" :size="14" />出行偏好
+                    <!-- 中间虚线与圆点 -->
+                    <div class="tl-axis" aria-hidden="true">
+                      <span class="tl-dot" :class="`tl-dot--${item.act.kind}`"></span>
+                    </div>
+
+                    <!-- 右侧统一两列卡片（左固定 120×88 视觉区，确保文字严格垂直对齐） -->
+                    <article class="tl-card">
+                      <div class="tl-media">
+                        <img
+                          v-if="item.photo"
+                          :src="item.photo.image"
+                          :alt="item.photo.alt"
+                          loading="lazy"
+                        />
+                        <div v-else class="tl-media__tile" :class="`tile--${item.act.kind}`">
+                          <TravelIcon :name="item.icon" :size="24" />
+                          <span>{{ kindLabel[item.act.kind] || '活动' }}</span>
+                        </div>
+                      </div>
+
+                      <div class="tl-body">
+                        <div class="tl-body__top">
+                          <h3>{{ item.act.name }}</h3>
+                          <span class="tl-kind">{{ kindLabel[item.act.kind] || item.act.kind }}</span>
+                        </div>
+                        <p v-if="item.act.description" class="tl-desc">{{ item.act.description }}</p>
+                        <div class="tl-meta tabular-nums">
+                          <span v-if="item.act.duration_hours">
+                            <TravelIcon name="clock" :size="13" />
+                            约 {{ item.act.duration_hours }} 小时
+                          </span>
+                          <span class="tl-cost" :class="{ 'tl-cost--free': !item.act.cost }">
+                            {{ item.act.cost ? `¥${item.act.cost}` : '免费' }}
+                          </span>
+                          <span v-if="item.act.note" class="tl-note">{{ item.act.note }}</span>
+                        </div>
+                      </div>
+                    </article>
+                  </div>
+                </template>
+              </div>
+
+              <p v-if="entry.day.summary" class="day-block__summary">
+                <strong>当日小结：</strong>{{ entry.day.summary }}
               </p>
-              <div class="ov__tags">
+            </section>
+            </div>
+            <aside class="detail-side" aria-label="行程关键信息">
+              <div class="ov__card ov__card--dest">
+                <p class="ov__label">
+                  <TravelIcon name="compass" :size="14" />目的地与节奏
+                </p>
+                <p class="ov__dest">{{ detail.plan.destination }}</p>
+                <p class="ov__meta tabular-nums">
+                  <span class="ov__days">{{ detail.plan.days }} 天</span>
+                  <template v-if="detail.plan.budget != null">
+                    <span class="ov__dot" aria-hidden="true">·</span>
+                    <span>总预算 ¥{{ detail.plan.budget.toLocaleString() }}</span>
+                  </template>
+                </p>
+              </div>
+              <div class="ov__card">
+                <p class="ov__label">
+                  <TravelIcon name="train" :size="14" />往返交通
+                </p>
+                <template v-if="detailTransport.primary">
+                  <div class="ticket">
+                    <div class="ticket__route">
+                      <span v-if="detailTransport.primary.from" class="ticket__station">
+                        {{ detailTransport.primary.from }}
+                      </span>
+                      <TravelIcon name="arrow-right" :size="13" class="ticket__arrow" />
+                      <span v-if="detailTransport.primary.to" class="ticket__station">
+                        {{ detailTransport.primary.to }}
+                      </span>
+                      <span v-if="detailTransport.primary.trainNo" class="ticket__no">
+                        {{ detailTransport.primary.trainNo }}
+                      </span>
+                      <span v-if="detailTransport.primary.recommended" class="ticket__rec">推荐</span>
+                    </div>
+                    <div class="ticket__facts tabular-nums">
+                      <span v-if="detailTransport.primary.depart" class="ticket__time">
+                        {{ detailTransport.primary.depart }} – {{ detailTransport.primary.arrive }}
+                      </span>
+                      <span v-if="detailTransport.primary.seat" class="ticket__seat">
+                        {{ detailTransport.primary.seat }}
+                      </span>
+                      <span v-if="detailTransport.primary.price" class="ticket__price">
+                        {{ detailTransport.primary.price }}
+                      </span>
+                    </div>
+
+                    <ul v-if="detailTransport.alternatives.length" class="ticket__alts">
+                      <li v-for="(alt, ai) in detailTransport.alternatives" :key="ai" class="ticket__alt tabular-nums">
+                        <span class="ticket__alt-label">备选</span>
+                        <span v-if="alt.trainNo" class="ticket__alt-no">{{ alt.trainNo }}</span>
+                        <span v-if="alt.depart" class="ticket__alt-time">{{ alt.depart }}–{{ alt.arrive }}</span>
+                        <span v-if="alt.to" class="ticket__alt-to">{{ alt.to }}</span>
+                        <span v-if="alt.price" class="ticket__alt-price">{{ alt.price }}</span>
+                      </li>
+                    </ul>
+                  </div>
+                </template>
+                <p v-else class="ov__plain">{{ detail.plan.transport || '未指定往返方式' }}</p>
+              </div>
+              <div v-if="detail.plan.accommodation" class="ov__card">
+                <p class="ov__label">
+                  <TravelIcon name="bed" :size="14" />住宿建议
+                </p>
+                <p class="ov__stay-name">{{ detail.plan.accommodation.name }}</p>
+                <p v-if="detail.plan.accommodation.description" class="ov__stay-desc">
+                  {{ detail.plan.accommodation.description }}
+                </p>
+                <p class="ov__stay-facts tabular-nums">
+                  <span v-if="detail.plan.accommodation.cost" class="ov__cost">
+                    ¥{{ detail.plan.accommodation.cost }} / 晚
+                  </span>
+                  <span v-if="detail.plan.accommodation.note" class="ov__stay-note">
+                    {{ detail.plan.accommodation.note }}
+                  </span>
+                </p>
+              </div>
+            <!-- ==================== 预算结构条 ==================== -->
+            <section v-if="budgetBreakdown && !editing" class="card budget-card">
+              <div class="budget-card__head">
+                <h2>费用分布概览</h2>
+                <div class="budget-card__nums tabular-nums">
+                  <span v-if="budgetBreakdown.estimated > 0">
+                    明细估算 <strong>¥{{ budgetBreakdown.estimated.toLocaleString() }}</strong>
+                  </span>
+                  <span v-if="budgetBreakdown.budget != null">
+                    目标预算 <strong>¥{{ budgetBreakdown.budget.toLocaleString() }}</strong>
+                  </span>
+                </div>
+              </div>
+              <div v-if="budgetBreakdown.items.length" class="budget-bar" aria-hidden="true">
                 <span
-                  v-for="p in detail.plan.preferences"
-                  :key="p"
-                  class="ptag"
-                  :class="`ptag--${preferenceTone(p)}`"
-                >{{ p }}</span>
+                  v-for="seg in budgetBreakdown.items"
+                  :key="seg.key"
+                  class="budget-bar__seg"
+                  :style="{ width: seg.pct + '%', background: seg.color }"
+                ></span>
               </div>
-            </div>
-          </section>
+              <div v-if="budgetBreakdown.items.length" class="budget-legend tabular-nums">
+                <span v-for="seg in budgetBreakdown.items" :key="seg.key" class="budget-legend__item">
+                  <i class="budget-legend__dot" :style="{ background: seg.color }" aria-hidden="true"></i>
+                  {{ seg.label }} ¥{{ seg.value.toLocaleString() }}
+                </span>
+              </div>
+            </section>
 
-          <!-- ==================== 预算结构条 ==================== -->
-          <section v-if="budgetBreakdown && !editing" class="card budget-card">
-            <div class="budget-card__head">
-              <h2>费用分布概览</h2>
-              <div class="budget-card__nums tabular-nums">
-                <span v-if="budgetBreakdown.estimated > 0">
-                  明细估算 <strong>¥{{ budgetBreakdown.estimated.toLocaleString() }}</strong>
-                </span>
-                <span v-if="budgetBreakdown.budget != null">
-                  目标预算 <strong>¥{{ budgetBreakdown.budget.toLocaleString() }}</strong>
-                </span>
+              <div v-if="detail.plan.preferences?.length" class="ov__card">
+                <p class="ov__label">
+                  <TravelIcon name="star" :size="14" />出行偏好
+                </p>
+                <div class="ov__tags">
+                  <span
+                    v-for="p in detail.plan.preferences"
+                    :key="p"
+                    class="ptag"
+                    :class="`ptag--${preferenceTone(p)}`"
+                  >{{ p }}</span>
+                </div>
               </div>
-            </div>
-            <div v-if="budgetBreakdown.items.length" class="budget-bar" aria-hidden="true">
-              <span
-                v-for="seg in budgetBreakdown.items"
-                :key="seg.key"
-                class="budget-bar__seg"
-                :style="{ width: seg.pct + '%', background: seg.color }"
-              ></span>
-            </div>
-            <div v-if="budgetBreakdown.items.length" class="budget-legend tabular-nums">
-              <span v-for="seg in budgetBreakdown.items" :key="seg.key" class="budget-legend__item">
-                <i class="budget-legend__dot" :style="{ background: seg.color }" aria-hidden="true"></i>
-                {{ seg.label }} ¥{{ seg.value.toLocaleString() }}
-              </span>
-            </div>
-          </section>
+            <!-- ==================== 出行提醒 ==================== -->
+            <section v-if="detail.plan.tips?.length && !editing" class="card tips-card">
+              <h2>
+                <TravelIcon name="spark" :size="17" />
+                出行提醒
+              </h2>
+              <ul>
+                <li v-for="(t, i) in detail.plan.tips" :key="i">{{ t }}</li>
+              </ul>
+            </section>
+            </aside>
+          </div>
 
           <!-- ==================== 编辑模式 ==================== -->
           <section v-if="editing" class="card edit-panel">
@@ -755,111 +859,6 @@ function cancelEdit() {
               <textarea v-model="day.summary" class="input" rows="2" placeholder="当天小结" aria-label="当天小结"></textarea>
             </article>
           </section>
-
-          <!-- ==================== 吸顶天数锚点栏 ==================== -->
-          <nav
-            v-if="!editing && groupedDays.length > 1"
-            class="day-nav"
-            aria-label="按天快速跳转"
-          >
-            <button
-              v-for="entry in groupedDays"
-              :key="entry.day.day_no"
-              type="button"
-              class="day-nav__pill"
-              :class="{ 'is-active': activeDayNo === entry.day.day_no }"
-              @click="scrollToDay(entry.day.day_no)"
-            >
-              <strong class="tabular-nums">Day {{ entry.day.day_no }}</strong>
-              <span>{{ entry.day.theme }}</span>
-            </button>
-          </nav>
-
-          <!-- ==================== 每日竖向时间线 ==================== -->
-          <section
-            v-for="entry in groupedDays"
-            v-show="!editing"
-            :id="'day-' + entry.day.day_no"
-            :key="entry.day.day_no"
-            class="day-block"
-          >
-            <header class="day-block__head">
-              <span class="day-pill tabular-nums">Day {{ entry.day.day_no }}</span>
-              <div>
-                <h2 class="day-block__theme">{{ entry.day.theme }}</h2>
-                <p class="day-block__date tabular-nums">{{ entry.day.date || '第 ' + entry.day.day_no + ' 天' }}</p>
-              </div>
-            </header>
-
-            <div class="timeline">
-              <template v-for="(grp, gi) in entry.groups" :key="gi">
-                <div
-                  v-for="(item, ii) in grp.enriched"
-                  :key="`${gi}-${ii}`"
-                  class="tl-row"
-                >
-                  <!-- 左侧时段列 -->
-                  <div class="tl-slot">
-                    <span v-if="ii === 0 && grp.label" class="tl-slot__tag">{{ grp.label }}</span>
-                  </div>
-
-                  <!-- 中间虚线与圆点 -->
-                  <div class="tl-axis" aria-hidden="true">
-                    <span class="tl-dot" :class="`tl-dot--${item.act.kind}`"></span>
-                  </div>
-
-                  <!-- 右侧统一两列卡片（左固定 120×88 视觉区，确保文字严格垂直对齐） -->
-                  <article class="tl-card">
-                    <div class="tl-media">
-                      <img
-                        v-if="item.photo"
-                        :src="item.photo.image"
-                        :alt="item.photo.alt"
-                        loading="lazy"
-                      />
-                      <div v-else class="tl-media__tile" :class="`tile--${item.act.kind}`">
-                        <TravelIcon :name="item.icon" :size="24" />
-                        <span>{{ kindLabel[item.act.kind] || '活动' }}</span>
-                      </div>
-                    </div>
-
-                    <div class="tl-body">
-                      <div class="tl-body__top">
-                        <h3>{{ item.act.name }}</h3>
-                        <span class="tl-kind">{{ kindLabel[item.act.kind] || item.act.kind }}</span>
-                      </div>
-                      <p v-if="item.act.description" class="tl-desc">{{ item.act.description }}</p>
-                      <div class="tl-meta tabular-nums">
-                        <span v-if="item.act.duration_hours">
-                          <TravelIcon name="clock" :size="13" />
-                          约 {{ item.act.duration_hours }} 小时
-                        </span>
-                        <span class="tl-cost" :class="{ 'tl-cost--free': !item.act.cost }">
-                          {{ item.act.cost ? `¥${item.act.cost}` : '免费' }}
-                        </span>
-                        <span v-if="item.act.note" class="tl-note">{{ item.act.note }}</span>
-                      </div>
-                    </div>
-                  </article>
-                </div>
-              </template>
-            </div>
-
-            <p v-if="entry.day.summary" class="day-block__summary">
-              <strong>当日小结：</strong>{{ entry.day.summary }}
-            </p>
-          </section>
-
-          <!-- ==================== 出行提醒 ==================== -->
-          <section v-if="detail.plan.tips?.length && !editing" class="card tips-card">
-            <h2>
-              <TravelIcon name="spark" :size="17" />
-              出行提醒
-            </h2>
-            <ul>
-              <li v-for="(t, i) in detail.plan.tips" :key="i">{{ t }}</li>
-            </ul>
-          </section>
         </div>
       </template>
     </main>
@@ -893,11 +892,13 @@ function cancelEdit() {
 .detail-hero__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(14, 26, 41, 0.52) 0%,
-    rgba(14, 26, 41, 0.72) 100%
-  );
+  background:
+    linear-gradient(180deg, transparent 76%, var(--bg) 100%),
+    linear-gradient(
+      180deg,
+      rgba(14, 26, 41, 0.52) 0%,
+      rgba(14, 26, 41, 0.72) 100%
+    );
 }
 .detail-hero__inner {
   position: relative;
@@ -1056,17 +1057,43 @@ function cancelEdit() {
   margin-bottom: 20px;
 }
 
-/* 悬浮概览卡片组 */
-.ov-float {
+/* 展示态 2:1 非对称双栏：左时间线 / 右吸顶信息栏，窄屏单栏（信息栏在前） */
+.detail-layout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'side' 'main';
+  gap: 24px;
+  align-items: start;
   margin-top: -34px;
-  margin-bottom: 20px;
+}
+.share-wrap + .detail-layout { margin-top: 0; }
+.detail-main { grid-area: main; min-width: 0; }
+.detail-side {
+  grid-area: side;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.detail-side .budget-card,
+.detail-side .tips-card { margin-bottom: 0; }
+@media (min-width: 1024px) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas: 'main side';
+  }
+  .detail-side {
+    position: sticky;
+    top: calc(var(--nav-h) + 20px);
+    max-height: calc(100vh - var(--nav-h) - 40px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
+  }
 }
 .ov__card {
-  padding: 18px 20px;
-  border-radius: var(--r-l);
+  padding: 20px 22px;
+  border-radius: 20px;
   background: var(--panel);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
@@ -1074,6 +1101,12 @@ function cancelEdit() {
   flex-direction: column;
   justify-content: center;
 }
+/* mxre 式 pastel Bento：浅色 tint 区分信息块（沿用站内 ptag 色板），深色回面板色 */
+.detail-side .ov__card:nth-child(1) { background: var(--blue-50); }
+.detail-side .ov__card:nth-child(2) { background: #eaf7fb; }
+.detail-side .ov__card:nth-child(3) { background: #fdf6e7; }
+.detail-side .ov__card:nth-child(5) { background: #eefaf1; }
+:root[data-theme='dark'] .detail-side .ov__card { background: var(--panel); }
 .ov__card--dest {
   position: relative;
   border-left: 4px solid var(--prim);
@@ -1490,7 +1523,6 @@ function cancelEdit() {
 .tip-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--panel2); border-radius: 8px; font-size: 0.88rem; }
 
 @media (max-width: 820px) {
-  .ov-float { grid-template-columns: 1fr; }
   .tl-row { grid-template-columns: 44px 18px 1fr; gap: 6px; }
   .tl-card { grid-template-columns: 1fr; gap: 10px; }
   .tl-media { width: 100%; height: 140px; }

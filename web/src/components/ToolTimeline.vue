@@ -87,16 +87,27 @@ const seqLabel = computed(() => {
 
 <style scoped>
 .tools {
-  border: 1px solid var(--border);
-  border-radius: var(--r-m);
-  background: var(--panel2);
-  padding: 12px 14px 6px;
-  max-width: min(660px, 94%);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+  padding: 14px 18px 10px;
+  max-width: min(660px, 100%);
   position: relative;
   overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.tools:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05), 0 10px 22px rgba(15, 23, 42, 0.05);
+}
+:root[data-theme='dark'] .tools {
+  background: #162436;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.26);
 }
 
-/* 左侧渐变竖条：一眼区分“这是工具调用” */
+/* 左侧克制深蓝竖条 */
 .tools::before {
   content: '';
   position: absolute;
@@ -104,7 +115,10 @@ const seqLabel = computed(() => {
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--grad);
+  background: #2563eb;
+}
+:root[data-theme='dark'] .tools::before {
+  background: #60a5fa;
 }
 
 .tools__head {
@@ -203,9 +217,9 @@ const seqLabel = computed(() => {
 }
 .tstep--running .tstep__icon {
   color: #fff;
-  background: var(--grad);
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   border-color: transparent;
-  box-shadow: 0 4px 12px var(--glow);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
 }
 .tstep--done .tstep__icon { color: var(--success); border-color: rgba(16, 185, 129, 0.3); }
 .tstep--error .tstep__icon { color: var(--danger); border-color: rgba(229, 72, 77, 0.3); }

@@ -84,19 +84,13 @@ const {
   draft.value = text
 })
 
-const heroChips = [
-  '大理 · 周末看洱海',
-  '成都 · 美食 3 天',
-  '杭州 · 带老人慢游',
-  '昆明 · 滇池与老街'
-]
-
 /* ==================== 1.5 Hero 多景轮播 ==================== */
 interface HeroSlide {
   id: string
   image: string
   alt: string
   location: string
+  meta: string
   pos: string
   prompt: string
 }
@@ -107,6 +101,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/Bi3WiwIP.jpg',
     alt: '纳木错雪山与深蓝湖面',
     location: '纳木错 · 雪山湖',
+    meta: '最佳季 6–9 月 · 建议 2 天',
     pos: 'center 55%',
     prompt: '帮我规划纳木错 2 天行程，想看雪山湖和星空'
   },
@@ -115,6 +110,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/xwmCmLKO.jpg',
     alt: '茶卡盐湖天空之镜倒影',
     location: '茶卡盐湖 · 天空之镜',
+    meta: '最佳季 6–9 月 · 建议 2 天',
     pos: 'center 55%',
     prompt: '帮我规划茶卡盐湖 2 天行程，想看天空之镜和盐湖日落'
   },
@@ -123,6 +119,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/9Ffvn90w.jpg',
     alt: '长白山天池深蓝湖面',
     location: '长白山 · 天池',
+    meta: '最佳季 7–9 月 / 冬季 · 建议 3 天',
     pos: 'center 45%',
     prompt: '帮我规划长白山 3 天行程，想登顶看天池和瀑布温泉'
   },
@@ -131,6 +128,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/x5bzIghg.jpg',
     alt: '新疆赛里木湖碧蓝湖面与雪山草原',
     location: '新疆 · 赛里木湖',
+    meta: '最佳季 6–8 月 · 建议 4 天',
     pos: 'center 50%',
     prompt: '帮我规划新疆赛里木湖 4 天自驾行程，想环湖看雪山草原'
   },
@@ -139,6 +137,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/U74BfLHw.jpg',
     alt: '青海湖油菜花海与深蓝湖面',
     location: '青海湖 · 油菜花',
+    meta: '最佳季 7–8 月 · 建议 3 天',
     pos: 'center 55%',
     prompt: '帮我规划青海湖 3 天行程，夏天去看油菜花和环湖骑行'
   },
@@ -147,6 +146,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/GpSQ4IKN.jpg',
     alt: '敦煌鸣沙山月牙泉落日',
     location: '敦煌 · 鸣沙山',
+    meta: '最佳季 5–10 月 · 建议 3 天',
     pos: 'center 50%',
     prompt: '帮我规划敦煌 3 天行程，想去鸣沙山月牙泉和莫高窟'
   },
@@ -155,6 +155,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/OVPeNT7W.jpg',
     alt: '黄山云海奇松',
     location: '黄山 · 云海',
+    meta: '四季皆宜 · 建议 2 天',
     pos: 'center 45%',
     prompt: '帮我规划黄山 2 天行程，想住山顶看日出云海'
   },
@@ -163,6 +164,7 @@ const heroSlides: HeroSlide[] = [
     image: 'https://img.heiseven.top/file/background/6BRfyVhh.jpg',
     alt: '桂林漓江喀斯特峰林',
     location: '桂林 · 漓江',
+    meta: '最佳季 4–10 月 · 建议 4 天',
     pos: 'center 48%',
     prompt: '帮我规划桂林阳朔 4 天山水慢游，包含漓江竹筏与遇龙河骑行'
   }
@@ -239,12 +241,12 @@ const scenes: SceneCard[] = [
     prompt: '帮我规划杭州西湖周末 2 天行程，顺便查一下这周末天气'
   },
   {
-    city: '成都 · 烟火食肆',
-    tag: '吃货必去',
-    desc: '大熊猫基地、人民公园盖碗茶与地道牛油火锅',
+    city: '成都 · 慢游茶院',
+    tag: '安逸慢游',
+    desc: '竹影古院喝盖碗茶、大熊猫基地与地道牛油火锅',
     image: '/scenes/chengdu-food.jpg',
-    alt: '成都美食街夜景',
-    prompt: '成都 3 天吃货慢生活攻略，想看大熊猫、喝茶、吃地道火锅'
+    alt: '成都暮色竹林古茶院',
+    prompt: '成都 3 天慢生活攻略，想看大熊猫、喝盖碗茶、吃地道火锅'
   },
   {
     city: '昆明 · 滇池暖冬',
@@ -316,64 +318,64 @@ const demos: DemoTrip[] = [
     ]
   },
   {
-    city: '成都',
-    subtitle: '安逸慢生活 · 3 天 2 晚',
+    city: '丽江',
+    subtitle: '雪山古城 · 3 天 2 晚',
     days: 3,
-    budget: '¥2,200',
-    transport: '高铁直达成都东站',
-    prompt: '成都 3 天慢生活行程，看大熊猫、喝盖碗茶、吃火锅，预算 2200',
+    budget: '¥2,600',
+    transport: '昆明站动车直达丽江站',
+    prompt: '帮我规划丽江 3 天行程，想去玉龙雪山、蓝月谷和束河古镇，节奏别太赶',
     plan: [
       {
         dayNo: 1,
-        theme: '滚滚与古街夜色',
+        theme: '古城青瓦与狮子山日落',
         acts: [
-          { slot: '上午', name: '大熊猫繁育研究基地', desc: '8 点前入园看花花与幼崽最活跃时段', cost: '¥55' },
-          { slot: '下午', name: '宽窄巷子 · 奎星楼街', desc: '边逛边吃糖油果子与冒椒火辣', cost: '¥60' },
-          { slot: '晚上', name: '锦里古街 · 老火锅', desc: '红灯笼夜景配地道牛油锅底', cost: '¥120' }
+          { slot: '上午', name: '丽江古城 · 木府', desc: '避开正午人流，沿着清溪穿行纳西院落', cost: '¥40' },
+          { slot: '下午', name: '狮子山观景台 · 万古楼', desc: '俯瞰古城连片青瓦与远方雪山', cost: '¥35' },
+          { slot: '晚上', name: '忠义市场 · 腊排骨火锅', desc: '逛本地烟火夜市，人均约 85 元', cost: '¥85' }
         ]
       },
       {
         dayNo: 2,
-        theme: '三国文化与茶馆发呆',
+        theme: '玉龙雪山与蓝月谷',
         acts: [
-          { slot: '上午', name: '武侯祠红墙竹影', desc: '川西园林与三国文化圣地', cost: '¥50' },
-          { slot: '下午', name: '人民公园 · 鹤鸣茶社', desc: '点一杯竹叶青，体验成都式松弛', cost: '¥35' },
-          { slot: '晚上', name: '玉林路小酒馆街区', desc: '漫步市井街巷，听一场民谣', cost: '¥70' }
+          { slot: '上午', name: '玉龙雪山冰川公园大索道', desc: '提前 7 天抢票，登顶 4680 米观景台', cost: '¥240' },
+          { slot: '下午', name: '蓝月谷漫步', desc: '晴日湖水如蒂芙尼蓝，沿栈道轻松拍照', cost: '¥50' },
+          { slot: '晚上', name: '束河古镇安静晚餐', desc: '比大研更幽静，适合慢慢歇脚', cost: '¥90' }
         ]
       },
       {
         dayNo: 3,
-        theme: '青城山与都江堰',
+        theme: '白沙古镇咖啡慢时光',
         acts: [
-          { slot: '上午', name: '都江堰水利工程', desc: '犀浦站城际快铁 30 分钟直达', cost: '¥80' },
-          { slot: '下午', name: '南桥蓝眼泪 · 建设路收官', desc: '打卡夜景后返程吃烤脑花与甜水面', cost: '¥55' }
+          { slot: '上午', name: '白沙古镇 · 屋顶雪山咖啡', desc: '直面玉龙雪山喝手冲，逛纳西扎染小店', cost: '¥45' },
+          { slot: '下午', name: '黑龙潭公园 · 返程', desc: '看雪山倒影后从容前往车站', cost: '免费' }
         ]
       }
     ]
   },
   {
-    city: '杭州',
-    subtitle: '江南水墨 · 2 天 1 晚',
+    city: '厦门',
+    subtitle: '海风红瓦 · 2 天 1 晚',
     days: 2,
-    budget: '¥1,450',
-    transport: '高铁直达杭州东站',
-    prompt: '杭州西湖周末 2 天行程，预算 1500，节奏轻松',
+    budget: '¥1,680',
+    transport: '高铁直达厦门站 / 厦门北站',
+    prompt: '帮我规划厦门鼓浪屿周末 2 天海滨慢游，预算 1700，想看日落吃海鲜',
     plan: [
       {
         dayNo: 1,
-        theme: '环湖经典画卷',
+        theme: '鼓浪屿红瓦与环岛落日',
         acts: [
-          { slot: '上午', name: '断桥残雪 · 孤山白堤', desc: '清晨人少，沿着湖岸慢慢散步', cost: '免费' },
-          { slot: '下午', name: '摇橹船游三潭印月 · 雷峰塔', desc: '水上视角赏西湖十景', cost: '¥110' },
-          { slot: '晚上', name: '河坊街 · 杭帮菜晚餐', desc: '东坡肉配龙井虾仁，人均 95 元', cost: '¥95' }
+          { slot: '上午', name: '鼓浪屿 · 日光岩与菽庄花园', desc: '早班轮渡登岛，登高俯瞰全岛红瓦碧海', cost: '¥90' },
+          { slot: '下午', name: '最美转角 · 万国建筑漫步', desc: '避开主街人群，逛巷弄里的老别墅咖啡馆', cost: '免费' },
+          { slot: '晚上', name: '八市海鲜排档 · 沙茶面', desc: '本地人常去的菜市场，现挑海鲜加工', cost: '¥120' }
         ]
       },
       {
         dayNo: 2,
-        theme: '禅意灵隐与茶山',
+        theme: '山海步道与椰风海滩',
         acts: [
-          { slot: '上午', name: '灵隐寺 · 飞来峰石窟', desc: '清晨听钟声，游览约 3 小时', cost: '¥75' },
-          { slot: '下午', name: '龙井村 · 九溪十八涧', desc: '徒步茶园溪谷，喝一杯明前茶', cost: '¥50' }
+          { slot: '上午', name: '厦门园林植物园 · 钟鼓索道', desc: '雨林雾森与高空海景一次打卡', cost: '¥110' },
+          { slot: '下午', name: '环岛路骑行 · 黄厝海滩日落', desc: '沿椰风寨一路骑行看橘子海晚霞', cost: '¥20' }
         ]
       }
     ]
@@ -391,7 +393,15 @@ function selectDemo(idx: number) {
   demoDayIdx.value = 0
 }
 
-/* ==================== 4. 三步流程 ==================== */
+/* ==================== 4. 首屏亮点浮卡（克制、真实、零假数字） ==================== */
+const highlights = [
+  { val: '30', unit: '秒', label: '一句话生成按天日程' },
+  { val: '实时', unit: '', label: '12306 车次与天气核对' },
+  { val: '3', unit: '种', label: 'PDF · Markdown · 日历导出' },
+  { val: '专属', unit: '', label: 'AI 长期记忆越用越懂你' }
+]
+
+/* ==================== 5. 三步流程 ==================== */
 const steps = [
   {
     no: '01',
@@ -419,7 +429,7 @@ const steps = [
     <AppNavbar />
 
     <main id="main" tabindex="-1">
-      <!-- ==================== 1. 明亮多景轮播 Hero ==================== -->
+      <!-- ==================== 1. 全视口沉浸式多景轮播 Hero ==================== -->
       <section
         class="home-hero"
         @mouseenter="heroPaused = true"
@@ -436,37 +446,20 @@ const steps = [
             :style="{ objectPosition: slide.pos }"
             :loading="idx === 0 ? 'eager' : 'lazy'"
           />
-          <!-- 左侧可读、右侧透亮的方向性渐变遮罩，保留原图阳光通透感 -->
+          <!-- 顶部护导航、中部轻柔衬字、底部雾感融入页面底色（深浅模式自适应） -->
           <div class="home-hero__scrim"></div>
-          <svg class="home-hero__arc" viewBox="0 0 1200 220" fill="none">
-            <path
-              d="M520 212 Q 790 124, 960 116 T 1185 48"
-              stroke="rgba(125,211,252,0.55)"
-              stroke-width="2"
-              stroke-dasharray="6 9"
-              stroke-linecap="round"
-            />
-            <circle cx="534" cy="206" r="5" fill="#ffffff" />
-            <circle cx="958" cy="116" r="4.5" fill="rgba(255,255,255,0.8)" />
-          </svg>
+          <div class="home-hero__fade"></div>
         </div>
 
         <div class="container home-hero__inner">
           <div class="home-hero__content">
-            <p class="hero-badge">
-              <TravelIcon name="spark" :size="14" />
-              AI 旅行规划 · 车次 / 住宿 / 景点一次排好
-            </p>
-
             <h1 class="hero-h1">
               一句话，生成<span>可执行的</span>旅行日程
             </h1>
 
-            <p class="hero-sub">
-              说清去哪、几天、和谁去，Voyage 就把交通、住宿和每天的安排排成一张能照着走的时间线——不用再开十几个标签页拼攻略。
-            </p>
+            <p class="hero-sub">说出目的地、天数和预算，剩下的交给 Voyage。</p>
 
-            <!-- 白色胶囊提问框 + 唯一主 CTA -->
+            <!-- 居中胶囊提问框 + 唯一主 CTA -->
             <form class="askbar" @submit.prevent="submitPlan">
               <div class="askbar__field">
                 <input
@@ -502,67 +495,48 @@ const steps = [
             </form>
 
             <p v-if="voiceError" class="hero-voice-err" role="alert">{{ voiceError }}</p>
-
-            <!-- 4 个半透明快捷提示胶囊 -->
-            <div class="hero-chips">
-              <button
-                v-for="chip in heroChips"
-                :key="chip"
-                type="button"
-                class="hero-chip"
-                @click="usePrompt(chip)"
-              >
-                {{ chip }}
-              </button>
-            </div>
           </div>
 
-          <!-- 右下角实景轮播控制器 -->
-          <div class="hero-pager" role="group" aria-label="切换首页背景实景">
+          <!-- 底部一行：当前景点 + 圆点（取代原来的徽标 / 示例胶囊 / 玻璃轮播条堆叠） -->
+          <div class="hero-foot" role="group" aria-label="切换首页背景实景">
             <button
               type="button"
-              class="hero-pager__loc"
+              class="hero-foot__loc"
               :title="`试试规划：${activeHeroSlide.location}`"
               @click="usePrompt(activeHeroSlide.prompt)"
             >
-              <TravelIcon name="map" :size="13" />
+              <TravelIcon name="map" :size="14" />
               <span>{{ activeHeroSlide.location }}</span>
+              <span class="hero-foot__meta">{{ activeHeroSlide.meta }}</span>
             </button>
 
-            <div class="hero-pager__dots">
+            <div class="hero-foot__dots">
               <button
                 v-for="(slide, idx) in heroSlides"
                 :key="slide.id"
                 type="button"
-                class="hero-pager__dot"
+                class="hero-foot__dot"
                 :class="{ 'is-active': idx === heroIdx }"
                 :aria-label="`切换到 ${slide.location}`"
                 :aria-pressed="idx === heroIdx"
                 @click="setHeroSlide(idx)"
               ></button>
             </div>
-
-            <div class="hero-pager__arrows">
-              <button
-                type="button"
-                class="hero-pager__btn"
-                aria-label="上一张实景"
-                @click="stepHeroSlide(-1)"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                class="hero-pager__btn"
-                aria-label="下一张实景"
-                @click="stepHeroSlide(1)"
-              >
-                ›
-              </button>
-            </div>
           </div>
         </div>
       </section>
+
+      <!-- 首屏底部悬浮亮点条（跨在 Hero 雾化底边之上） -->
+      <div class="container highlights-wrap">
+        <div class="hero-highlights">
+          <div v-for="h in highlights" :key="h.label" class="hero-hl">
+            <strong class="hero-hl__val tabular-nums">
+              {{ h.val }}<em v-if="h.unit">{{ h.unit }}</em>
+            </strong>
+            <span class="hero-hl__lbl">{{ h.label }}</span>
+          </div>
+        </div>
+      </div>
 
       <!-- ==================== 2. 灵感场景马赛克 ==================== -->
       <section class="section">
@@ -725,11 +699,14 @@ const steps = [
   flex-direction: column;
 }
 
-/* ==================== 1. 明亮多景轮播 Hero ==================== */
+/* ==================== 1. 全视口沉浸式多景轮播 Hero（仿 mxre 空间比例） ==================== */
 .home-hero {
   position: relative;
   color: #fff;
-  padding: 64px 0 58px;
+  min-height: clamp(640px, 88vh, 860px);
+  padding: calc(var(--nav-h) + 54px) 0 118px;
+  display: flex;
+  align-items: center;
   overflow: hidden;
   background: #0f2540;
 }
@@ -747,7 +724,7 @@ const steps = [
   display: block;
   opacity: 0;
   transform: scale(1.04);
-  filter: brightness(1.06) saturate(1.06);
+  filter: brightness(1.04) saturate(1.05);
   transition: opacity 1.05s ease, transform 6.5s ease-out;
   will-change: opacity, transform;
 }
@@ -762,32 +739,33 @@ const steps = [
   }
 }
 
-/* 左侧轻暗护字、右侧通透明亮的方向性遮罩 */
+/* 顶部保护透明导航可读、中部柔暗衬白字，四周留出通透自然风景 */
 .home-hero__scrim {
   position: absolute;
   inset: 0;
   background:
     linear-gradient(
-      98deg,
-      rgba(10, 26, 48, 0.72) 0%,
-      rgba(10, 26, 48, 0.44) 46%,
-      rgba(10, 26, 48, 0.14) 82%,
-      rgba(10, 26, 48, 0.08) 100%
-    ),
-    linear-gradient(
       180deg,
-      rgba(10, 26, 48, 0.24) 0%,
-      rgba(10, 26, 48, 0.04) 45%,
-      rgba(10, 26, 48, 0.34) 100%
+      rgba(8, 22, 42, 0.54) 0%,
+      rgba(8, 22, 42, 0.24) 24%,
+      rgba(8, 22, 42, 0.34) 58%,
+      rgba(8, 22, 42, 0.16) 84%,
+      rgba(8, 22, 42, 0) 100%
+    ),
+    radial-gradient(
+      ellipse 72% 52% at 50% 48%,
+      rgba(8, 22, 42, 0.34) 0%,
+      rgba(8, 22, 42, 0) 100%
     );
 }
-.home-hero__arc {
+/* 底部轻柔雾化融入页面底色（深浅主题共用 var(--bg)） */
+.home-hero__fade {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  width: 100%;
-  height: 200px;
+  height: 150px;
+  background: linear-gradient(to bottom, transparent 0%, var(--bg) 100%);
   pointer-events: none;
 }
 
@@ -796,67 +774,62 @@ const steps = [
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  align-items: center;
 }
 .home-hero__content {
-  max-width: 720px;
-  text-align: left;
+  width: 100%;
+  max-width: 820px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 15px;
-  border-radius: 999px;
-  background: rgba(15, 32, 56, 0.38);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  font-size: 0.8rem;
-  font-weight: 500;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
 
 .hero-h1 {
-  margin-top: 20px;
+  margin-top: 22px;
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 4.4vw, 3.35rem);
+  font-size: clamp(2rem, 3.9vw, 3.2rem);
   font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.16;
-  text-shadow: 0 3px 18px rgba(8, 20, 38, 0.38);
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  text-shadow: 0 3px 20px rgba(8, 20, 38, 0.45);
 }
 .hero-h1 span {
   color: #7dd3fc;
 }
 
 .hero-sub {
-  margin: 14px 0 0;
-  max-width: 36em;
-  font-size: 0.98rem;
-  line-height: 1.7;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 10px rgba(8, 20, 38, 0.32);
+  margin: 16px auto 0;
+  max-width: 40em;
+  font-size: 1rem;
+  line-height: 1.72;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 2px 12px rgba(8, 20, 38, 0.48);
 }
 
-/* 白色胶囊提问条 */
+/* 居中半透明磨砂胶囊提问条 */
 .askbar {
-  margin: 26px 0 0;
+  margin: 30px auto 0;
+  width: 100%;
   max-width: 680px;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 7px 7px 7px 22px;
   border-radius: 999px;
-  background: #ffffff;
-  color: #12263d;
-  box-shadow: 0 16px 40px rgba(10, 22, 40, 0.28);
-  border: 2px solid rgba(255, 255, 255, 0.94);
-  transition: box-shadow 0.2s, border-color 0.2s;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  backdrop-filter: blur(20px) saturate(1.35);
+  box-shadow: 0 18px 44px rgba(8, 20, 38, 0.24);
+  transition: background-color 0.2s, box-shadow 0.2s, border-color 0.2s;
 }
 .askbar:focus-within {
-  border-color: #60a5fa;
-  box-shadow: 0 20px 48px rgba(10, 22, 40, 0.36), 0 0 0 4px rgba(96, 165, 250, 0.32);
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(125, 211, 252, 0.85);
+  box-shadow: 0 20px 48px rgba(8, 20, 38, 0.32), 0 0 0 3px rgba(125, 211, 252, 0.25);
 }
 .askbar__field {
   position: relative;
@@ -871,7 +844,7 @@ const steps = [
   background: transparent;
   padding: 10px 4px;
   font-size: 0.96rem;
-  color: #12263d;
+  color: #ffffff;
   outline: none;
 }
 .askbar__ph {
@@ -879,7 +852,7 @@ const steps = [
   left: 4px;
   right: 4px;
   pointer-events: none;
-  color: #6b8099;
+  color: rgba(255, 255, 255, 0.78);
   font-size: 0.94rem;
   text-align: left;
   white-space: nowrap;
@@ -892,7 +865,7 @@ const steps = [
   height: 1em;
   margin-left: 2px;
   vertical-align: -2px;
-  background: #1d6fe0;
+  background: #7dd3fc;
   animation: blinkCaret 1.1s steps(1) infinite;
 }
 @keyframes blinkCaret {
@@ -908,14 +881,28 @@ const steps = [
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: #5b728d;
+  color: rgba(255, 255, 255, 0.84);
   display: grid;
   place-items: center;
   flex-shrink: 0;
   transition: background-color 0.18s, color 0.18s;
 }
-.askbar__mic:hover { background: #f1f5f9; color: #1d6fe0; }
-.askbar__mic.is-listening { background: #fee2e2; color: #dc2626; }
+.askbar__mic:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+.askbar__mic.is-listening { background: rgba(239, 68, 68, 0.3); color: #fecaca; }
+
+:root[data-theme='dark'] .askbar {
+  background: rgba(12, 26, 44, 0.52);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+:root[data-theme='dark'] .askbar:focus-within {
+  background: rgba(12, 26, 44, 0.68);
+  border-color: rgba(125, 211, 252, 0.78);
+}
+:root[data-theme='dark'] .askbar__input { color: #ffffff; }
+:root[data-theme='dark'] .askbar__ph { color: rgba(255, 255, 255, 0.74); }
+:root[data-theme='dark'] .askbar__mic { color: rgba(255, 255, 255, 0.82); }
+:root[data-theme='dark'] .askbar__mic:hover { background: rgba(255, 255, 255, 0.14); color: #7dd3fc; }
 
 .askbar__submit {
   padding: 11px 22px;
@@ -930,97 +917,107 @@ const steps = [
 }
 
 /* 快捷提示胶囊 */
-.hero-chips {
-  margin-top: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 8px;
-}
-.hero-chip {
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  background: rgba(15, 32, 56, 0.36);
-  color: rgba(255, 255, 255, 0.96);
-  font-size: 0.8rem;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: background-color 0.18s, border-color 0.18s, transform 0.18s;
-}
-.hero-chip:hover {
-  background: rgba(15, 32, 56, 0.56);
-  border-color: rgba(255, 255, 255, 0.62);
-  transform: translateY(-1px);
-}
 
-/* 右下角轮播控制条 */
-.hero-pager {
-  align-self: flex-end;
-  display: inline-flex;
+/* 轮播控制条 */
+
+/* 首屏底部一行：当前景点 + 进度圆点 */
+.hero-foot {
+  width: 100%;
+  margin-top: 56px;
+  display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 8px 6px 14px;
-  border-radius: 999px;
-  background: rgba(15, 32, 56, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  justify-content: space-between;
+  gap: 16px;
 }
-.hero-pager__loc {
+.hero-foot__loc {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
+  padding: 4px 0;
   border: none;
   background: transparent;
-  color: #fff;
-  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 0.84rem;
   font-weight: 600;
-  padding: 2px 4px;
-  border-radius: 999px;
-  transition: opacity 0.18s;
+  text-shadow: 0 1px 10px rgba(8, 20, 38, 0.55);
+  transition: color 0.18s;
 }
-.hero-pager__loc:hover { opacity: 0.84; }
-
-.hero-pager__dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.hero-foot__loc:hover { color: #fff; }
+.hero-foot__meta {
+  padding-left: 9px;
+  border-left: 1px solid rgba(255, 255, 255, 0.4);
+  font-weight: 400;
+  opacity: 0.86;
 }
-.hero-pager__dot {
+.hero-foot__dots { display: flex; align-items: center; gap: 7px; }
+.hero-foot__dot {
   width: 7px;
   height: 7px;
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.5);
   transition: width 0.25s ease, background-color 0.25s ease;
 }
-.hero-pager__dot:hover { background: rgba(255, 255, 255, 0.75); }
-.hero-pager__dot.is-active {
-  width: 22px;
-  background: #ffffff;
+.hero-foot__dot:hover { background: rgba(255, 255, 255, 0.85); }
+.hero-foot__dot.is-active { width: 24px; background: #fff; }
+@media (max-width: 640px) {
+  .hero-foot { margin-top: 36px; }
+  .hero-foot__meta { display: none; }
 }
 
-.hero-pager__arrows {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* 首屏底部悬浮亮点条（跨在 Hero 雾化底边） */
+.highlights-wrap {
+  position: relative;
+  z-index: 4;
+  margin-top: -54px;
 }
-.hero-pager__btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: 1rem;
-  line-height: 1;
+.hero-highlights {
   display: grid;
-  place-items: center;
-  transition: background-color 0.18s;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 26px 20px;
+  border-radius: 24px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
 }
-.hero-pager__btn:hover { background: rgba(255, 255, 255, 0.28); }
+.hero-hl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 4px 12px;
+}
+.hero-hl + .hero-hl {
+  border-left: 1px solid var(--hairline);
+}
+.hero-hl__val {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+}
+.hero-hl__val em {
+  font-style: normal;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--prim);
+  margin-left: 2px;
+}
+.hero-hl__lbl {
+  font-size: 0.82rem;
+  color: var(--text3);
+}
+@media (max-width: 780px) {
+  .highlights-wrap { margin-top: -32px; }
+  .hero-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; padding: 20px 14px; }
+  .hero-hl:nth-child(3) { border-left: none; }
+}
+
+
 
 /* ==================== 通用区块 ==================== */
 .section {

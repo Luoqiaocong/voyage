@@ -124,7 +124,8 @@ function onKeydown(e: KeyboardEvent) {
     emit('stop')
     return
   }
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.isComposing || e.keyCode === 229) return
     e.preventDefault()
     emit('send')
   }
@@ -257,23 +258,33 @@ defineExpose({ focus })
    ============================================================ */
 .composer {
   flex-shrink: 0;
-  width: 100%;
-  max-width: 820px;
-  margin: 0 auto 18px;
-  padding: 10px 14px 10px 18px;
-  border: 1.5px solid var(--border);
-  border-radius: 24px;
-  background: var(--panel);
-  box-shadow: 0 18px 40px rgba(11, 42, 74, 0.14);
-  transition: border-color 0.2s, box-shadow 0.22s, background-color 0.2s;
+  width: min(800px, calc(100% - 48px));
+  margin: 0 auto 22px;
+  padding: 12px 16px 12px 20px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04), 0 10px 26px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.2s ease, box-shadow 0.24s ease, background-color 0.2s ease;
 }
 :root[data-theme='dark'] .composer {
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+  background: #162436;
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34), 0 16px 36px rgba(0, 0, 0, 0.28);
 }
-/* 聚焦态：主色描边 + 柔和外环 */
+/* 聚焦态：精致细描边 + 轻柔微光，避免粗重蓝框 */
 .composer:focus-within {
-  border-color: var(--blue-600);
-  box-shadow: 0 0 0 4px rgba(29, 111, 224, 0.14), 0 18px 40px rgba(11, 42, 74, 0.14);
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 235, 0.09),
+    0 4px 12px rgba(0, 0, 0, 0.05),
+    0 14px 30px rgba(37, 99, 235, 0.08);
+}
+:root[data-theme='dark'] .composer:focus-within {
+  border-color: rgba(96, 165, 250, 0.5);
+  box-shadow:
+    0 0 0 3px rgba(96, 165, 250, 0.14),
+    0 12px 32px rgba(0, 0, 0, 0.42);
 }
 /* 生成中降低视觉存在感，暗示此刻不该输入 */
 .composer:has(.composer__box:disabled) {
@@ -284,55 +295,50 @@ defineExpose({ focus })
 .composer__chips {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 4px 8px 8px;
-  border-bottom: 1px dashed var(--hairline);
+  gap: 10px;
+  padding: 2px 4px 10px 4px;
   margin-bottom: 4px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+}
+:root[data-theme='dark'] .composer__chips {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
 }
 .composer__chips-label {
   flex-shrink: 0;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  font-weight: 550;
+  letter-spacing: 0.06em;
   color: var(--text3);
   user-select: none;
 }
-/*
- * 芯片横向滚动而不换行。
- * 换行会让输入区在小屏上长高好几行、把消息区挤扁；
- * 横滚则始终保持一行高度，用户滑动即可看到其余建议。
- * 隐藏滚动条：它在这么窄的条里很扎眼，而横滚本身有「切了一半的芯片」作暗示。
- */
 .composer__chips-scroll {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 1px 0 2px;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  /* 右端渐隐，暗示「还能往右滑」 */
-  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
 }
 .composer__chips-scroll::-webkit-scrollbar { display: none; }
 
-/* ---- ② 输入行：textarea 在上、底部条在下，按钮收在框内 ---- */
+/* ---- ② 输入行：更高更舒展的输入体验 ---- */
 .composer__row {
   display: flex;
   flex-direction: column;
 }
 .composer__box {
   width: 100%;
-  /* 单行时约 40px 高，比原先的 34px 更好点、也更接近常见的聊天输入框 */
-  min-height: 40px;
-  /* 高度由 JS 按内容撑开（见 resizeInput），到 INPUT_MAX_HEIGHT 封顶后
-     转为内部滚动；这里的上限是 JS 失效时的兜底，两处数值需保持一致 */
+  min-height: 46px;
   max-height: 180px;
   overflow-y: auto;
   resize: none;
   border: none;
   background: transparent;
-  padding: 8px 8px 4px;
+  padding: 10px 6px 6px;
   font-size: 0.95rem;
-  line-height: 1.55;
+  line-height: 1.65;
   color: var(--text);
 }
 .composer__box:focus { outline: none; }
@@ -401,32 +407,43 @@ defineExpose({ focus })
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: var(--panel2);
+  background: #f3f5f8;
   color: var(--text3);
-  border: 1.5px solid var(--border);
+  border: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow: none;
-  transition: transform 0.18s, background-color 0.18s, color 0.18s, border-color 0.18s;
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s;
 }
-/* 有内容：克制纯色旅行蓝 */
+:root[data-theme='dark'] .send-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+/* 有内容：沉稳深蓝微渐变 + 细腻内高光 */
 .send-btn--ready {
-  background: var(--blue-600);
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #fff;
   border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3px 10px rgba(30, 64, 175, 0.24);
 }
 .send-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(-1px) scale(1.03);
 }
 .send-btn--ready:hover:not(:disabled) {
-  background: var(--blue-700);
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 6px 16px rgba(30, 64, 175, 0.32);
 }
 .send-btn:active:not(:disabled) {
   transform: translateY(0);
 }
 .send-btn:disabled {
   cursor: not-allowed;
+  opacity: 0.65;
 }
 
 /*
@@ -480,25 +497,17 @@ defineExpose({ focus })
 .quick-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  /*
-   * ⚠️ flex-shrink: 0 与 white-space: nowrap 是「横向滚动」能否成立的关键。
-   *
-   * flex 项默认 flex-shrink: 1，而 min-width: auto 又允许它被压到内容
-   * 最小宽度以下 —— 结果在窄容器里芯片会被压窄、文字在里面折行：
-   * 实测容器 420px 时单个芯片从 37px 高变成 94px 高，整行变成一堵墙，
-   * 而 overflow-x: auto 根本没机会生效（因为内容被压缩到不溢出了）。
-   * 加上这两条后芯片保持自身宽度、容器真正横向溢出，横滚才起作用。
-   */
+  gap: 6px;
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 0.81rem;
+  padding: 5px 12px;
+  border-radius: 9px;
+  font-size: 0.76rem;
+  line-height: 1.45;
   transition: color 0.18s, border-color 0.18s, background-color 0.18s, transform 0.18s,
               box-shadow 0.18s;
 }
-/* v2 视觉克制：快捷建议统一柔和中性胶囊，悬停时亮起主蓝，消除多色糖果噪音 */
+/* 轻量次要操作感：低对比暖灰底，悬停浮现沉稳深蓝提示 */
 .quick-chip--food,
 .quick-chip--budget,
 .quick-chip--weather,
@@ -507,21 +516,34 @@ defineExpose({ focus })
 .quick-chip--photo,
 .quick-chip--family,
 .quick-chip--plan {
-  background: var(--panel);
-  color: var(--ink);
-  border: 1.5px solid var(--border);
-  font-weight: 600;
+  background: #f6f7f9;
+  color: var(--text2);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  font-weight: 500;
+}
+:root[data-theme='dark'] .quick-chip--food,
+:root[data-theme='dark'] .quick-chip--budget,
+:root[data-theme='dark'] .quick-chip--weather,
+:root[data-theme='dark'] .quick-chip--nature,
+:root[data-theme='dark'] .quick-chip--history,
+:root[data-theme='dark'] .quick-chip--photo,
+:root[data-theme='dark'] .quick-chip--family,
+:root[data-theme='dark'] .quick-chip--plan {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 .quick-chip:hover {
-  color: var(--blue-600);
-  border-color: var(--blue-600);
-  background: var(--primary-soft);
+  color: #1e40af;
+  border-color: rgba(37, 99, 235, 0.24);
+  background: #eff4ff;
   transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
 }
 :root[data-theme='dark'] .quick-chip:hover {
-  color: var(--blue-400);
-  border-color: var(--blue-400);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.3);
+  background: rgba(37, 99, 235, 0.18);
 }
 
 .chips-enter-active,
@@ -538,7 +560,7 @@ defineExpose({ focus })
   /* 窄屏没有物理键盘，键帽提示没有意义，收起以省一行高度 */
   .kbd-hint { display: none; }
   /* 输入区在窄屏贴着容器边（不再叠加自身外边距，避免双重留白） */
-  .composer { margin: 0 auto 12px; padding: 6px 6px 8px; }
+  .composer { width: calc(100% - 24px); margin: 0 auto 12px; padding: 6px 8px 8px 12px; border-radius: 18px; }
   .composer__chips-scroll { gap: 5px; }
 }
 </style>

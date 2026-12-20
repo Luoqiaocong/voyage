@@ -118,7 +118,7 @@ onMounted(load)
     </div>
 
     <div class="card audit__panel">
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="审计日志列表">
         <table class="table">
           <thead>
             <tr>
@@ -183,59 +183,82 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
-.toolbar__search { flex: 1 1 200px; min-width: 160px; }
-.toolbar__select { flex: 0 0 160px; }
-.toolbar__count { font-size: 0.8rem; color: var(--text3); margin-left: auto; }
+.toolbar__search {
+  flex: 1 1 220px;
+  min-width: 160px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border-width: 1px;
+  font-size: 0.86rem;
+}
+.toolbar__select {
+  flex: 0 0 168px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border-width: 1px;
+  font-size: 0.85rem;
+}
+.toolbar__count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text3);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
 
 .audit__panel { padding: 0; overflow: hidden; }
 
-.table-wrap { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.table-wrap { overflow: auto; max-block-size: min(640px, 72vh); }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }
+.table thead { position: sticky; top: 0; z-index: 1; }
 .table th {
   text-align: left;
   font-weight: 600;
   color: var(--text3);
   font-size: 0.75rem;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--hairline);
   white-space: nowrap;
   background: var(--panel2);
 }
-.table td { padding: 12px 14px; border-bottom: 1px solid var(--hairline); }
+.table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color 0.14s;
+}
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover td { background: var(--panel2); }
 .table__mono { font-family: var(--mono); font-size: 0.78rem; }
 .table__date { color: var(--text3); white-space: nowrap; }
 
-/*
- * 操作者角色标签。
- * 用底色区分两种管理员：审计日志里几乎都是超管操作，
- * 一眼能分辨层级比读文字更快；未知角色用中性灰，不伪装成已知角色。
- */
 .oprole {
   display: inline-block;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 0.75rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.73rem;
   font-weight: 650;
   white-space: nowrap;
-  background: var(--surface-soft);
+  background: var(--panel2);
   color: var(--text2);
 }
 .oprole--super_admin {
-  background: rgba(37, 99, 235, 0.10);
+  background: var(--primary-soft);
   color: var(--prim);
 }
 .oprole--admin {
   background: rgba(72, 187, 120, 0.14);
-  color: #2f855a;
+  color: var(--success);
 }
 .oprole--user {
-  background: var(--surface-soft);
+  background: var(--panel2);
   color: var(--text3);
 }
 .oprole--unknown {
-  background: var(--surface-soft);
+  background: var(--panel2);
   color: var(--text3);
   font-style: italic;
 }
@@ -246,10 +269,11 @@ onMounted(load)
 .tag {
   display: inline-block;
   font-size: 0.72rem;
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
   font-weight: 600;
-  background: var(--surface-soft);
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
   color: var(--text2);
   white-space: nowrap;
 }

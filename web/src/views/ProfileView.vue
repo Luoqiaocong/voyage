@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppNavbar from '@/components/AppNavbar.vue'
+import AppFooter from '@/components/AppFooter.vue'
 import BackToTop from '@/components/BackToTop.vue'
 import MemoryPanel from '@/components/MemoryPanel.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
@@ -360,50 +361,57 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <!-- ==================== 2. 三 Tab 清晰分区 ==================== -->
-      <div class="container pf-body">
-        <div class="pf-tabs" role="tablist" aria-label="个人中心分区">
-          <button
-            type="button"
-            role="tab"
-            class="pf-tab"
-            :class="{ 'is-active': activeTab === 'profile' }"
-            :aria-selected="activeTab === 'profile'"
-            @click="activeTab = 'profile'"
-          >
-            <TravelIcon name="edit" :size="15" />
-            基本资料
-            <span v-if="dirty" class="pf-tab__dot" aria-label="有未保存更改"></span>
-          </button>
+      <!-- ==================== 2. 锚定底线 Tab 栏与内容区 ==================== -->
+      <div class="pf-tabbar">
+        <div class="container">
+          <div class="pf-tabs" role="tablist" aria-label="个人中心分区">
+            <button
+              id="tab-profile"
+              type="button"
+              role="tab"
+              class="pf-tab"
+              :class="{ 'is-active': activeTab === 'profile' }"
+              :aria-selected="activeTab === 'profile'"
+              @click="activeTab = 'profile'"
+            >
+              <TravelIcon name="edit" :size="15" />
+              基本资料
+              <span v-if="dirty" class="pf-tab__dot" aria-label="有未保存更改"></span>
+            </button>
 
-          <button
-            type="button"
-            role="tab"
-            class="pf-tab"
-            :class="{ 'is-active': activeTab === 'memories' }"
-            :aria-selected="activeTab === 'memories'"
-            @click="activeTab = 'memories'"
-          >
-            <TravelIcon name="spark" :size="15" />
-            AI 长期记忆
-            <span v-if="!loadingFootprint" class="pf-tab__count tabular-nums">{{ footprint.memories }}</span>
-          </button>
+            <button
+              id="tab-memories"
+              type="button"
+              role="tab"
+              class="pf-tab"
+              :class="{ 'is-active': activeTab === 'memories' }"
+              :aria-selected="activeTab === 'memories'"
+              @click="activeTab = 'memories'"
+            >
+              <TravelIcon name="spark" :size="15" />
+              AI 长期记忆
+              <span v-if="!loadingFootprint" class="pf-tab__count tabular-nums">{{ footprint.memories }}</span>
+            </button>
 
-          <button
-            type="button"
-            role="tab"
-            class="pf-tab"
-            :class="{ 'is-active': activeTab === 'security' }"
-            :aria-selected="activeTab === 'security'"
-            @click="activeTab = 'security'"
-          >
-            <TravelIcon name="shield" :size="15" />
-            账号与安全
-          </button>
+            <button
+              id="tab-security"
+              type="button"
+              role="tab"
+              class="pf-tab"
+              :class="{ 'is-active': activeTab === 'security' }"
+              :aria-selected="activeTab === 'security'"
+              @click="activeTab = 'security'"
+            >
+              <TravelIcon name="shield" :size="15" />
+              账号与安全
+            </button>
+          </div>
         </div>
+      </div>
 
+      <div class="container pf-body">
         <!-- Tab 1: 基本资料 -->
-        <section v-show="activeTab === 'profile'" class="card pf-panel" role="tabpanel">
+        <section v-show="activeTab === 'profile'" class="card pf-panel" role="tabpanel" aria-labelledby="tab-profile">
           <header class="pf-panel__head">
             <div>
               <h2>基本资料</h2>
@@ -449,12 +457,12 @@ onUnmounted(() => {
         </section>
 
         <!-- Tab 2: AI 长期记忆（直接嵌入完整 MemoryPanel） -->
-        <section v-show="activeTab === 'memories'" class="pf-memory-wrap" role="tabpanel">
+        <section v-show="activeTab === 'memories'" class="pf-memory-wrap" role="tabpanel" aria-labelledby="tab-memories">
           <MemoryPanel />
         </section>
 
         <!-- Tab 3: 账号与安全 -->
-        <section v-show="activeTab === 'security'" class="pf-sec-grid" role="tabpanel">
+        <section v-show="activeTab === 'security'" class="pf-sec-grid" role="tabpanel" aria-labelledby="tab-security">
           <div class="card pf-panel">
             <header class="pf-panel__head">
               <div>
@@ -572,6 +580,7 @@ onUnmounted(() => {
       </div>
     </main>
 
+    <AppFooter />
     <BackToTop />
 
     <!-- ==================== 注销账号弹窗 ==================== -->
@@ -676,10 +685,18 @@ onUnmounted(() => {
 
 <style scoped>
 /* ==================== 1. 大理洱海实景个人横幅 ==================== */
+.pf-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.pf-page > main {
+  flex: 1;
+}
 .pf-banner {
   position: relative;
   color: #fff;
-  padding: 36px 0 60px;
+  padding: 40px 0 42px;
   overflow: hidden;
 }
 .pf-banner__bg {
@@ -691,7 +708,7 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 55%;
+  object-position: center 52%;
   display: block;
 }
 .pf-banner__scrim {
@@ -699,8 +716,8 @@ onUnmounted(() => {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(14, 26, 41, 0.54) 0%,
-    rgba(14, 26, 41, 0.78) 100%
+    rgba(11, 28, 48, 0.32) 0%,
+    rgba(11, 28, 48, 0.62) 100%
   );
 }
 .pf-banner__inner {
@@ -855,56 +872,57 @@ onUnmounted(() => {
 .pf-stat b { font-size: 1.4rem; font-weight: 800; line-height: 1.2; }
 .pf-stat span { font-size: 0.75rem; opacity: 0.85; }
 
-/* ==================== 2. 三 Tab 与内容区 ==================== */
-.pf-body {
-  position: relative;
-  z-index: 3;
-  margin-top: -26px;
-  padding-bottom: 64px;
+/* ==================== 2. 锚定底线 Tab 与内容区 ==================== */
+.pf-tabbar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .pf-tabs {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-  margin-bottom: 22px;
-  max-width: 100%;
+  gap: 8px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
+.pf-tabs::-webkit-scrollbar { display: none; }
+
 .pf-tab {
   position: relative;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 18px;
-  border-radius: 999px;
+  padding: 15px 14px;
   border: none;
   background: transparent;
   color: var(--text2);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color 0.18s, color 0.18s;
+  transition: color 0.18s;
 }
 .pf-tab:hover { color: var(--text); }
-.pf-tab.is-active {
-  background: var(--prim);
-  color: #fff;
+.pf-tab[aria-selected='true'] {
+  color: var(--prim);
+}
+.pf-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 0;
+  border-block-end: 2.5px solid var(--prim);
+  border-radius: 2px 2px 0 0;
 }
 .pf-tab__count {
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  font-size: 0.74rem;
-}
-.pf-tab:not(.is-active) .pf-tab__count {
   background: var(--panel2);
   color: var(--text3);
+  font-size: 0.72rem;
+}
+.pf-tab[aria-selected='true'] .pf-tab__count {
+  background: var(--primary-soft);
+  color: var(--prim);
 }
 .pf-tab__dot {
   width: 7px;
@@ -913,8 +931,28 @@ onUnmounted(() => {
   background: #f59e0b;
 }
 
+.pf-body {
+  padding-top: 28px;
+  padding-bottom: 64px;
+}
+
 .pf-panel {
-  padding: 24px 26px;
+  padding: 26px 28px;
+}
+.pf-form :deep(.input),
+.pf-form .input {
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  border-radius: 12px;
+  padding: 11px 16px;
+}
+.pf-form .input:focus {
+  background: var(--panel);
+  border-color: var(--prim);
+}
+.pf-form .input:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
 }
 .pf-panel__head {
   display: flex;
@@ -1056,8 +1094,8 @@ onUnmounted(() => {
   padding: 22px 24px;
   border-radius: var(--r-l);
   background: var(--panel);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-lift);
 }
 .modal-box--wide { width: min(520px, calc(100vw - 28px)); }
 .modal-head {

@@ -1,27 +1,18 @@
 <script setup lang="ts">
 /**
- * ForgotView · 找回通行证（重置密码）
- *
- * 单一职责：本页只做重置密码，不含登录/注册的任何字段或文案。
- * 之所以独立成页而不是继续挂在 LoginView 的 mode 里——
- * 三者共用一个组件会导致字段与文案互相渗透（例如注册的「旅行昵称」
- * 出现在重置流程中），也让每个页面的可维护性随分支增长而下降。
+ * ForgotView · 找回密码（与 LoginView 统一极简纯白画布 + 胶囊表单风格）
  *
  * 流程严格两步，不混排：
  *   步骤 1 · 验证邮箱   → 邮箱 + 6 位验证码 + 获取验证码（60s 倒计时）
  *   步骤 2 · 设置新密码 → 新密码 + 确认新密码
- *
- * 后端接口：
- *   POST /auth/code          { email }              发验证码
- *   POST /auth/reset-token   { email, code } → token 校验验证码并换取重置令牌
- *   POST /users/reset        { password, token }     用令牌设置新密码
  */
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { resetPassword, resetToken, sendCode } from '@/api/user'
 import { useUiStore } from '@/stores/ui'
+import AppNavbar from '@/components/AppNavbar.vue'
+import AppFooter from '@/components/AppFooter.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
-import NavButton from '@/components/NavButton.vue'
 import { AUTH_COPY } from '@/constants/copy'
 
 const router = useRouter()
@@ -29,7 +20,6 @@ const ui = useUiStore()
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** 当前步骤：1 验证邮箱 / 2 设置新密码 */
 const step = ref<1 | 2>(1)
 const loading = ref(false)
 const showPwd = ref(false)
@@ -37,13 +27,11 @@ const showPwd = ref(false)
 const form = reactive({
   email: '',
   code: '',
-  /** 步骤 1 成功后由后端返回的重置令牌，步骤 2 提交时使用 */
   token: '',
   password: '',
   confirm: ''
 })
 
-/** 字段级错误：统一显示在对应输入框下方 */
 const errors = reactive<Record<string, string>>({})
 
 function clearError(key: string) {
@@ -73,7 +61,7 @@ function startCountdown() {
 onUnmounted(stopTimer)
 
 const codeButtonText = computed(() =>
-  countdown.value > 0 ? `${countdown.value} 秒后重发` : '获取验证码'
+  countdown.value > 0 ? `${countdown.value}s` : '获取验证码'
 )
 
 /* ---------------- 步骤 1：发送与校验验证码 ---------------- */
@@ -147,10 +135,6 @@ async function handleReset() {
   }
 }
 
-/**
- * 返回步骤 1 修改邮箱。
- * 重置令牌与邮箱强绑定，改了邮箱就必须重新验证，故清空令牌与验证码。
- */
 function backToStep1() {
   form.token = ''
   form.code = ''
@@ -158,7 +142,6 @@ function backToStep1() {
   step.value = 1
 }
 
-/** 密码强度：与个人中心保持同一套判定，避免两处标准不一致 */
 const pwdStrength = computed(() => {
   const v = form.password
   if (!v) return { score: 0, label: '' }
@@ -180,411 +163,469 @@ const pwdMismatch = computed(
 </script>
 
 <template>
-  <div class="fg-page">
-    <!--
-      背景只保留两团柔光。原先这里还铺了一层 MapTexture（抽象大陆弧线 +
-      虚线航线 + 圆点站点 + 经纬网格），与个人主页同样属于装饰性曲线，
-      按要求去掉，让背景干净。柔光承担「有层次但不抢内容」的作用。
-    -->
-    <div class="fg-bg" aria-hidden="true">
-      <span class="fg-glow fg-glow--a"></span>
-      <span class="fg-glow fg-glow--b"></span>
-    </div>
+  <div class="auth-page">
+    <AppNavbar />
 
-    <main class="fg-main">
-      <div class="fg-card">
-        <!-- 品牌 -->
-        <RouterLink to="/" class="fg-brand">
-          <!-- 与登录页/导航栏同一枚站点图标，不再用单独的指南针 SVG -->
-          <span class="fg-brand__mark" aria-hidden="true">
+    <main id="main" tabindex="-1" class="auth">
+      <section class="auth__center">
+        <RouterLink to="/" class="auth__brand">
+          <span class="auth__brand-mark" aria-hidden="true">
             <img src="/voyage-icon-1.png" alt="" />
           </span>
-          <span class="fg-brand__text">Voyage <em>AI</em></span>
+          <span class="auth__brand-text">Voyage <em>AI</em></span>
         </RouterLink>
 
-        <!-- 步骤指示：当前高亮，已完成打勾，未完成灰色 -->
+        <h1 class="auth__title">{{ step === 1 ? '找回密码' : '设置新密码' }}</h1>
+        <p class="auth__sub">
+          {{ step === 1 ? '验证注册邮箱后，即可重新设置密码。' : '请为你的账号设置一个至少 8 位的新密码。' }}
+        </p>
+
+        <!-- 极简两步指示 -->
         <ol class="steps" aria-label="重置密码步骤">
           <li
             class="steps__item"
             :class="{ 'steps__item--on': step === 1, 'steps__item--done': step === 2 }"
           >
             <span class="steps__no">
-              <TravelIcon v-if="step === 2" name="check" :size="12" />
+              <TravelIcon v-if="step === 2" name="check" :size="11" />
               <template v-else>1</template>
             </span>
-            <span class="steps__label">验证邮箱</span>
+            <span>验证邮箱</span>
           </li>
           <li class="steps__line" :class="{ 'steps__line--done': step === 2 }" aria-hidden="true"></li>
           <li class="steps__item" :class="{ 'steps__item--on': step === 2 }">
             <span class="steps__no">2</span>
-            <span class="steps__label">设置新密码</span>
+            <span>设置新密码</span>
           </li>
         </ol>
 
         <!-- ==================== 步骤 1 ==================== -->
-        <template v-if="step === 1">
-          <header class="fg-head">
-            <h1>找回通行证</h1>
-            <p>验证邮箱后即可设置新密码</p>
-          </header>
+        <form v-if="step === 1" class="auth__form" novalidate @submit.prevent="handleVerify">
+          <div class="auth__field">
+            <input
+              id="fg-email"
+              v-model="form.email"
+              class="auth__pill"
+              :class="{ 'auth__pill--bad': errors.email }"
+              type="email"
+              autocomplete="email"
+              placeholder="请输入注册邮箱"
+              aria-label="注册邮箱"
+              @input="clearError('email')"
+            />
+            <p v-if="errors.email" class="auth__err">{{ errors.email }}</p>
+          </div>
 
-          <form class="fg-form" novalidate @submit.prevent="handleVerify">
-            <div class="field">
-              <label for="fg-email">邮箱</label>
+          <div class="auth__field">
+            <div class="auth__code-row">
               <input
-                id="fg-email"
-                v-model="form.email"
-                class="input"
-                :class="{ 'input--bad': errors.email }"
-                type="email"
-                autocomplete="email"
-                placeholder="用于接收验证码"
-                @input="clearError('email')"
+                id="fg-code"
+                v-model="form.code"
+                class="auth__pill"
+                :class="{ 'auth__pill--bad': errors.code }"
+                maxlength="6"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                placeholder="请输入 6 位验证码"
+                aria-label="邮箱验证码"
+                @input="clearError('code')"
               />
-              <p v-if="errors.email" class="fg-err">{{ errors.email }}</p>
+              <button
+                type="button"
+                class="auth__code-btn"
+                :disabled="countdown > 0"
+                @click="handleSendCode"
+              >
+                {{ codeButtonText }}
+              </button>
             </div>
+            <p v-if="errors.code" class="auth__err">{{ errors.code }}</p>
+          </div>
 
-            <div class="field">
-              <label for="fg-code">邮箱验证码</label>
-              <div class="fg-code">
-                <input
-                  id="fg-code"
-                  v-model="form.code"
-                  class="input"
-                  :class="{ 'input--bad': errors.code }"
-                  maxlength="6"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  placeholder="6 位数字"
-                  @input="clearError('code')"
-                />
-                <button
-                  type="button"
-                  class="btn btn-ghost fg-code__btn"
-                  :disabled="countdown > 0"
-                  @click="handleSendCode"
-                >
-                  {{ codeButtonText }}
-                </button>
-              </div>
-              <p v-if="errors.code" class="fg-err">{{ errors.code }}</p>
-            </div>
+          <p v-if="errors.form" class="auth__err auth__err--box" role="alert">{{ errors.form }}</p>
 
-            <p v-if="errors.form" class="fg-err fg-err--form">{{ errors.form }}</p>
+          <button class="auth__submit" type="submit" :disabled="loading">
+            {{ loading ? '验证中…' : '下一步' }}
+          </button>
 
-            <button class="btn btn-cta btn--block btn--lg" type="submit" :disabled="loading">
-              {{ loading ? '验证中…' : '下一步' }}
-            </button>
-          </form>
-
-          <!-- 与表单平级的导航入口，用按钮形态；步骤 2 里那个「返回登录」
-               是与「换个邮箱」并排的内联链接，保持文字形态（表单惯用法） -->
-          <NavButton to="/login" label="返回登录" class="fg-back" />
-        </template>
+          <div class="auth__foot">
+            <RouterLink to="/login" class="auth__link">返回登录</RouterLink>
+          </div>
+        </form>
 
         <!-- ==================== 步骤 2 ==================== -->
-        <template v-else>
-          <header class="fg-head">
-            <h1>设置新密码</h1>
-            <p>请为你的账号设置一个新密码</p>
-          </header>
-
-          <form class="fg-form" novalidate @submit.prevent="handleReset">
-            <div class="field">
-              <label for="fg-pwd">新密码</label>
-              <div class="fg-pwd">
-                <input
-                  id="fg-pwd"
-                  v-model="form.password"
-                  class="input"
-                  :class="{ 'input--bad': errors.password }"
-                  :type="showPwd ? 'text' : 'password'"
-                  autocomplete="new-password"
-                  placeholder="至少 8 位，建议数字 + 字母"
-                  @input="clearError('password')"
-                />
-                <button
-                  class="fg-pwd__eye"
-                  type="button"
-                  :aria-label="showPwd ? '隐藏密码' : '显示密码'"
-                  @click="showPwd = !showPwd"
-                >
-                  <TravelIcon :name="showPwd ? 'eye-off' : 'eye'" :size="15" />
-                </button>
-              </div>
-              <div v-if="form.password" class="fg-strength">
-                <span class="fg-strength__bars">
-                  <i
-                    v-for="n in 4"
-                    :key="n"
-                    :class="[`lv-${pwdStrength.score}`, { on: n <= pwdStrength.score }]"
-                  ></i>
-                </span>
-                <span class="fg-strength__text">{{ pwdStrength.label }}</span>
-              </div>
-              <p v-if="errors.password" class="fg-err">{{ errors.password }}</p>
-            </div>
-
-            <div class="field">
-              <label for="fg-confirm">确认新密码</label>
+        <form v-else class="auth__form" novalidate @submit.prevent="handleReset">
+          <div class="auth__field">
+            <div class="auth__pill-wrap">
               <input
-                id="fg-confirm"
-                v-model="form.confirm"
-                class="input"
-                :class="{ 'input--bad': errors.confirm || pwdMismatch }"
+                id="fg-pwd"
+                v-model="form.password"
+                class="auth__pill auth__pill--pwd"
+                :class="{ 'auth__pill--bad': errors.password }"
                 :type="showPwd ? 'text' : 'password'"
                 autocomplete="new-password"
-                placeholder="再输入一次"
-                @input="clearError('confirm')"
+                placeholder="设置新密码（至少 8 位）"
+                aria-label="新密码"
+                @input="clearError('password')"
               />
-              <p v-if="errors.confirm || pwdMismatch" class="fg-err">
-                {{ errors.confirm || AUTH_COPY.passwordMismatch }}
-              </p>
+              <button
+                class="auth__eye"
+                type="button"
+                :aria-label="showPwd ? '隐藏密码' : '显示密码'"
+                @click="showPwd = !showPwd"
+              >
+                <TravelIcon :name="showPwd ? 'eye-off' : 'eye'" :size="16" />
+              </button>
             </div>
-
-            <p v-if="errors.form" class="fg-err fg-err--form">{{ errors.form }}</p>
-
-            <button class="btn btn-cta btn--block btn--lg" type="submit" :disabled="loading">
-              {{ loading ? '提交中…' : '完成并登录' }}
-            </button>
-          </form>
-
-          <div class="fg-foot">
-            <button class="link-btn" type="button" @click="backToStep1">换个邮箱</button>
-            <span class="fg-foot__dot" aria-hidden="true">·</span>
-            <RouterLink to="/login" class="link-btn">返回登录</RouterLink>
+            <div v-if="form.password" class="auth__meter" aria-live="polite">
+              <span class="auth__meter-track">
+                <span
+                  class="auth__meter-fill"
+                  :class="`lv-${pwdStrength.score}`"
+                  :style="{ width: `${pwdStrength.score * 25}%` }"
+                ></span>
+              </span>
+              <span class="auth__meter-txt">强度：{{ pwdStrength.label }}</span>
+            </div>
+            <p v-if="errors.password" class="auth__err">{{ errors.password }}</p>
           </div>
-        </template>
-      </div>
+
+          <div class="auth__field">
+            <input
+              id="fg-confirm"
+              v-model="form.confirm"
+              class="auth__pill"
+              :class="{ 'auth__pill--bad': errors.confirm || pwdMismatch }"
+              :type="showPwd ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="再次输入新密码"
+              aria-label="确认新密码"
+              @input="clearError('confirm')"
+            />
+            <p v-if="errors.confirm || pwdMismatch" class="auth__err">
+              {{ errors.confirm || AUTH_COPY.passwordMismatch }}
+            </p>
+          </div>
+
+          <p v-if="errors.form" class="auth__err auth__err--box" role="alert">{{ errors.form }}</p>
+
+          <button class="auth__submit" type="submit" :disabled="loading">
+            {{ loading ? '提交中…' : '完成并登录' }}
+          </button>
+
+          <div class="auth__links">
+            <button class="auth__link" type="button" @click="backToStep1">换个邮箱</button>
+            <RouterLink to="/login" class="auth__link">返回登录</RouterLink>
+          </div>
+        </form>
+      </section>
     </main>
+
+    <AppFooter />
   </div>
 </template>
 
 <style scoped>
-.fg-page {
-  position: relative;
+.auth-page {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+
+.auth {
+  flex: 1;
   display: grid;
   place-items: center;
-  padding: 40px 20px;
-  overflow: hidden;
+  padding: 56px 20px 80px;
 }
 
-/* ---------- 背景：浅色旅行感 ---------- */
-.fg-bg { position: absolute; inset: 0; pointer-events: none; }
-.fg-glow { position: absolute; border-radius: 50%; filter: blur(80px); }
-.fg-glow--a {
-  width: 560px;
-  height: 420px;
-  top: -160px;
-  left: -120px;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.14), transparent 68%);
-}
-.fg-glow--b {
-  width: 520px;
-  height: 400px;
-  bottom: -160px;
-  right: -110px;
-  background: radial-gradient(circle, rgba(14, 165, 233, 0.12), transparent 68%);
-}
-/*
- * 原 .fg-map（MapTexture 的定位与径向遮罩）已随元素移除。
- * MapTexture 组件现在没有任何页面在用，但保留文件不删 ——
- * 它是通用装饰组件，将来某处可能还要用；删掉反而增加找回成本。
- */
-
-/* ---------- 卡片：居中、宽度适中 ---------- */
-.fg-main { position: relative; z-index: 1; width: 100%; display: grid; place-items: center; }
-.fg-card {
-  width: 100%;
-  max-width: 440px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--r-l);
-  box-shadow: 0 24px 60px rgba(37, 99, 235, 0.12);
-  padding: 32px 34px 28px;
+.auth__center {
+  width: min(392px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-/* ---------- 品牌 ---------- */
-.fg-brand {
+.auth__brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 22px;
+  color: var(--text);
+  margin-bottom: 24px;
 }
-.fg-brand__mark {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
+.auth__brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
-.fg-brand__mark img { width: 36px; height: 36px; object-fit: contain; }
-.fg-brand__text {
+.auth__brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.auth__brand-text {
   font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 1.08rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
 }
-.fg-brand__text em { font-style: normal; color: var(--prim); }
+.auth__brand-text em {
+  font-style: normal;
+  color: var(--prim);
+}
+
+.auth__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 2.8vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--text);
+}
+.auth__sub {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--text3);
+  text-align: center;
+}
 
 /* ---------- 步骤指示 ---------- */
 .steps {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   list-style: none;
-  margin: 0 0 24px;
-  padding: 0;
+  margin: 24px 0 0;
+  padding: 0 4px;
 }
 .steps__item {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.79rem;
+  font-size: 0.8rem;
   color: var(--text3);
-  transition: color 0.24s;
+  white-space: nowrap;
 }
 .steps__no {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-family: var(--mono);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  background: var(--surface-soft);
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
   color: var(--text3);
   flex-shrink: 0;
-  transition: background-color 0.24s, color 0.24s, box-shadow 0.24s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 .steps__line {
   flex: 1;
   height: 1px;
-  min-width: 22px;
-  background: var(--line);
-  transition: background-color 0.24s;
+  background: var(--hairline);
+  transition: background-color 0.2s;
 }
-.steps__line--done { background: var(--prim); }
-
-/* 当前步骤高亮 */
-.steps__item--on { color: var(--text); font-weight: 650; }
+.steps__line--done { background: var(--primary); }
+.steps__item--on { color: var(--text); font-weight: 600; }
 .steps__item--on .steps__no {
-  background: var(--grad);
+  background: var(--primary);
+  border-color: var(--primary);
   color: #fff;
-  box-shadow: 0 4px 12px var(--glow);
 }
-/* 已完成：打勾 */
 .steps__item--done { color: var(--prim); }
-.steps__item--done .steps__no { background: var(--primary-soft); color: var(--prim); }
-
-/* ---------- 标题 ---------- */
-.fg-head { margin-bottom: 22px; }
-.fg-head h1 {
-  font-size: 1.42rem;
-  font-weight: 800;
-  letter-spacing: -0.022em;
-}
-.fg-head p {
-  margin-top: 7px;
-  font-size: 0.87rem;
-  color: var(--text2);
-  line-height: 1.6;
+.steps__item--done .steps__no {
+  background: var(--primary-soft);
+  border-color: transparent;
+  color: var(--prim);
 }
 
-/* ---------- 表单 ---------- */
-.fg-form { display: flex; flex-direction: column; gap: 16px; }
-
-.fg-code { display: flex; gap: 9px; }
-.fg-code .input { flex: 1; min-width: 0; }
-.fg-code__btn {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  /* 固定最小宽度：倒计时数字变化时按钮不跳动 */
-  min-width: 110px;
-  justify-content: center;
+/* ---------- 胶囊表单（与 LoginView 统一） ---------- */
+.auth__form {
+  width: 100%;
+  margin-top: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
-.fg-code__btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.fg-pwd { position: relative; display: flex; align-items: center; }
-.fg-pwd .input { padding-right: 42px; }
-.fg-pwd__eye {
-  position: absolute;
-  right: 6px;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  color: var(--text3);
-  transition: color 0.18s, background-color 0.18s;
+.auth__field {
+  display: flex;
+  flex-direction: column;
 }
-.fg-pwd__eye:hover { color: var(--text); background: var(--surface-soft); }
-
-.input--bad { border-color: var(--danger); }
-
-/* 字段级错误：紧贴输入框下方 */
-.fg-err {
-  margin-top: 1px;
-  font-size: 0.76rem;
-  color: var(--danger);
-  line-height: 1.5;
-}
-.fg-err--form {
-  padding: 9px 12px;
-  border-radius: var(--r-s);
-  background: rgba(224, 82, 82, 0.07);
-  border: 1px solid rgba(224, 82, 82, 0.18);
-  margin-top: 0;
-}
-
-.fg-strength { display: flex; align-items: center; gap: 9px; margin-top: 2px; }
-.fg-strength__bars { display: flex; gap: 4px; }
-.fg-strength__bars i {
-  width: 24px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  transition: background-color 0.24s;
-}
-.fg-strength__bars i.on.lv-1 { background: var(--danger); }
-.fg-strength__bars i.on.lv-2 { background: var(--gold-500); }
-.fg-strength__bars i.on.lv-3 { background: var(--cyan-500); }
-.fg-strength__bars i.on.lv-4 { background: var(--success); }
-.fg-strength__text { font-size: 0.73rem; color: var(--text3); }
-
-/* ---------- 底部 ---------- */
-/* 返回入口的按钮样式来自 components/NavButton.vue，这里只补间距 */
-.fg-back { margin-top: 20px; }
-
-.fg-foot {
+.auth__pill-wrap {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 20px;
-  font-size: 0.82rem;
 }
-.fg-foot__dot { color: var(--text3); }
-.link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--prim);
-  cursor: pointer;
+.auth__pill {
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 0.92rem;
+  outline: none;
+  transition: background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
 }
-.link-btn:hover { text-decoration: underline; }
+.auth__pill::placeholder { color: var(--text3); }
+.auth__pill:focus {
+  background: var(--panel);
+  border-color: var(--prim);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.auth__pill--pwd { padding-right: 46px; }
+.auth__pill--bad { border-color: var(--danger); }
 
-/* ---------- 响应式 ---------- */
+.auth__eye {
+  position: absolute;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text3);
+  display: grid;
+  place-items: center;
+  transition: color 0.16s, background-color 0.16s;
+}
+.auth__eye:hover { color: var(--text); background: var(--hairline); }
+
+.auth__code-row { display: flex; gap: 10px; }
+.auth__code-row .auth__pill { flex: 1; min-width: 0; }
+.auth__code-btn {
+  flex-shrink: 0;
+  height: 48px;
+  min-width: 104px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--prim);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.16s, border-color 0.16s;
+}
+.auth__code-btn:hover:not(:disabled) {
+  background: var(--primary-soft);
+  border-color: var(--prim);
+}
+.auth__code-btn:disabled {
+  color: var(--text3);
+  background: var(--panel2);
+  cursor: not-allowed;
+}
+
+.auth__meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+  padding: 0 6px;
+}
+.auth__meter-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.auth__meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+.auth__meter-fill.lv-1 { background: var(--danger); }
+.auth__meter-fill.lv-2 { background: #f59e0b; }
+.auth__meter-fill.lv-3 { background: var(--prim); }
+.auth__meter-fill.lv-4 { background: var(--success); }
+.auth__meter-txt { font-size: 0.74rem; color: var(--text3); white-space: nowrap; }
+
+.auth__err {
+  margin: 6px 0 0;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  color: var(--danger);
+}
+.auth__err--box {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+  text-align: center;
+}
+
+.auth__submit {
+  margin-top: 4px;
+  width: 100%;
+  height: 48px;
+  border-radius: 999px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.96rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 24px var(--glow);
+  transition: background-color 0.18s, transform 0.18s, box-shadow 0.18s;
+}
+.auth__submit:hover:not(:disabled) {
+  background: var(--blue-700);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px var(--glow);
+}
+.auth__submit:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.auth__foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.auth__links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 4px 0;
+}
+.auth__link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--prim);
+  font-size: 0.85rem;
+  font-weight: 550;
+  transition: opacity 0.16s;
+}
+.auth__link:hover {
+  opacity: 0.8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @media (max-width: 480px) {
-  .fg-page { padding: 24px 14px; place-items: start center; }
-  .fg-card { padding: 26px 22px 22px; border-radius: var(--r-m); }
-  .fg-head h1 { font-size: 1.28rem; }
-  /* 验证码按钮移到输入框下方，避免窄屏挤压 */
-  .fg-code { flex-direction: column; }
-  .fg-code__btn { width: 100%; min-width: 0; }
+  .auth { padding: 36px 18px 56px; }
+  .auth__code-row { flex-direction: column; }
+  .auth__code-btn { width: 100%; }
 }
 </style>

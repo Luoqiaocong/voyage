@@ -239,21 +239,32 @@ onMounted(() => {
 <style scoped>
 .conv__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 16px;
   margin-bottom: 20px;
 }
 .ccard {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-m);
-  padding: 16px 18px;
+  padding: 18px 20px;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.18s, box-shadow 0.18s;
 }
-.ccard__label { font-size: 0.78rem; color: var(--text2); margin-bottom: 6px; }
-.ccard__value { font-family: var(--font-display); font-size: 1.45rem; font-weight: 800; }
+.ccard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.ccard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin-bottom: 8px; }
+.ccard__value {
+  font-family: var(--font-display);
+  font-size: 1.56rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
 
-.conv__panel { padding: 20px 22px; margin-bottom: 20px; }
+.conv__panel { padding: 22px 24px; margin-bottom: 20px; }
 .conv__head {
   display: flex;
   align-items: center;
@@ -264,54 +275,61 @@ onMounted(() => {
 }
 .conv__head h2 { font-size: 0.98rem; font-weight: 700; }
 .conv__hint { font-size: 0.75rem; color: var(--text3); }
-/* 卡片头右侧的操作区（当前只有活跃排行的口径下拉） */
-.conv__head-ops { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.conv__sort { flex: 0 0 190px; font-size: 0.82rem; }
-/*
- * 原先此处有 .conv__privacy（带盾牌图标的「不展示会话内容」提示）。
- * 明细表移除后该提示也不再渲染 —— 现在页面上已没有任何会话级信息，
- * 无需再解释「为什么看不到内容」。相关样式一并删除。
- */
+.conv__head-ops { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.conv__sort {
+  flex: 0 0 176px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border-width: 1px;
+  font-size: 0.82rem;
+}
 
-.rank { display: flex; flex-direction: column; gap: 10px; }
-.rank li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 12px; }
+.rank { display: flex; flex-direction: column; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.rank li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  transition: background-color 0.14s;
+}
+.rank li:hover { background: var(--panel2); }
 .rank__no {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-size: 0.72rem;
   font-weight: 700;
   font-family: var(--mono);
-  background: var(--surface-soft);
-  color: var(--text2);
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+  color: var(--text3);
 }
-/*
- * 前三名金银铜。
- * 用底色区分而不是奖牌 emoji：站内图标已统一为 SVG，混入 emoji
- * 会在不同平台呈现成不同字形（此前已因这个原因清理过一批）。
- * 名次本身仍是数字，比图标更精确。
- */
-.rank__no--gold { background: linear-gradient(135deg, #f0b429, #d69e2e); color: #fff; }
-.rank__no--silver { background: linear-gradient(135deg, #cbd5e0, #a0aec0); color: #fff; }
-.rank__no--bronze { background: linear-gradient(135deg, #d69e7a, #b7791f); color: #fff; }
+.rank__no--gold { background: rgba(214, 158, 46, 0.16); border-color: rgba(214, 158, 46, 0.35); color: var(--gold-600); }
+.rank__no--silver { background: rgba(125, 147, 171, 0.16); border-color: rgba(125, 147, 171, 0.35); color: var(--text2); }
+.rank__no--bronze { background: rgba(180, 83, 9, 0.14); border-color: rgba(180, 83, 9, 0.3); color: var(--amber-600); }
+:root[data-theme='dark'] .rank__no--gold { color: var(--gold-400); }
+:root[data-theme='dark'] .rank__no--bronze { color: var(--amber-400); }
 
-.rank__email { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rank__count { font-size: 0.8rem; color: var(--text3); font-family: var(--mono); }
+.rank__email { font-size: 0.86rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank__count { font-size: 0.8rem; color: var(--text3); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .rank__toggle {
   margin-top: 12px;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--r-s);
+  border-radius: 999px;
   background: var(--panel);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--prim);
   transition: background-color 0.18s, border-color 0.18s;
 }
-.rank__toggle:hover { background: var(--blue-50); border-color: var(--blue-200); }
+.rank__toggle:hover { background: var(--primary-soft); border-color: var(--prim); }
 .rank__toggle:focus-visible { outline: 2px solid var(--prim); outline-offset: 2px; }
 
 /*

@@ -1,134 +1,255 @@
 <script setup lang="ts">
 /**
- * 管理台外壳：左侧导航 + 右侧内容区。
+ * 管理台外壳：固定侧边栏 + 顶部信息栏 + 宽画布主区。
  *
  * 权限说明：这里只负责「界面不展示」，真正的拦截在后端
  * （/admin 路由统一挂了 get_current_admin，非管理员返回 10105）。
- * 前端守卫只是为了少发无谓的请求、并给出友好提示，不是安全边界。
  */
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import TravelIcon from '@/components/TravelIcon.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useUserStore } from '@/stores/user'
+import { roleLabel } from '@/utils/role'
 
 const route = useRoute()
 const user = useUserStore()
 
 const nav = [
-  { to: '/admin', label: '概览', exact: true },
-  { to: '/admin/metrics', label: '运行指标' },
-  { to: '/admin/users', label: '用户管理' },
-  { to: '/admin/conversations', label: '会话洞察' },
-  { to: '/admin/audit', label: '审计日志' }
+  { to: '/admin', label: '概览', desc: '核心指标、增长趋势与系统健康状态', icon: 'grid', exact: true },
+  { to: '/admin/metrics', label: '运行指标', desc: '工具调用延迟、缓存命中与结构提取质量', icon: 'activity' },
+  { to: '/admin/users', label: '用户管理', desc: '成员检索、角色权限与账号启停控制', icon: 'users' },
+  { to: '/admin/conversations', label: '会话洞察', desc: '聚合活跃排行与 Token 消耗分布（不含内容）', icon: 'chat' },
+  { to: '/admin/audit', label: '审计日志', desc: '管理端敏感写操作的全链路事务留痕', icon: 'file' }
 ]
 
-const currentTitle = computed(
-  () => nav.find((n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to)))?.label ?? '管理台'
+const currentNav = computed(
+  () => nav.find((n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))) ?? nav[0]
 )
+
+const displayName = computed(
+  () => user.userInfo?.username || user.userInfo?.email || '管理员'
+)
+const initial = computed(() => displayName.value.slice(0, 1).toUpperCase())
+const currentRole = computed(() => roleLabel(user.userInfo?.role))
 </script>
 
 <template>
   <div class="admin">
-    <div class="container container--wide admin__inner">
-      <aside class="admin__side">
-        <div class="admin__brand">
-          <div class="admin__brand-row">
-            <span class="admin__badge">ADMIN</span>
-            <ThemeToggle />
+    <aside class="admin__side" aria-label="管理台导航">
+      <div class="admin__brand">
+        <RouterLink to="/admin" class="admin__logo">
+          <span class="admin__logo-mark" aria-hidden="true">
+            <img src="/voyage-icon-3.png" alt="" />
+          </span>
+          <span class="admin__logo-text">Voyage <em>AI</em></span>
+        </RouterLink>
+        <span class="admin__badge">控制台</span>
+      </div>
+
+      <nav class="admin__nav">
+        <RouterLink
+          v-for="n in nav"
+          :key="n.to"
+          :to="n.to"
+          class="admin__link"
+          :class="{ 'is-active': route.path === n.to || (!n.exact && route.path.startsWith(n.to)) }"
+        >
+          <TravelIcon :name="n.icon" :size="16" />
+          <span>{{ n.label }}</span>
+        </RouterLink>
+      </nav>
+
+      <div class="admin__foot">
+        <div class="admin__me">
+          <span class="admin__avatar" aria-hidden="true">{{ initial }}</span>
+          <div class="admin__me-info">
+            <p class="admin__who" :title="displayName">{{ displayName }}</p>
+            <p class="admin__role">{{ currentRole }}</p>
           </div>
-          <p class="admin__who">{{ user.userInfo?.username || user.userInfo?.email || '管理员' }}</p>
         </div>
 
-        <nav class="admin__nav">
-          <RouterLink v-for="n in nav" :key="n.to" :to="n.to" :class="{ 'is-active': route.path === n.to || (!n.exact && route.path.startsWith(n.to)) }">
-            {{ n.label }}
-          </RouterLink>
-        </nav>
+        <RouterLink to="/" class="admin__back">
+          <TravelIcon name="arrow-left" :size="15" />
+          访问前端
+        </RouterLink>
+      </div>
+    </aside>
 
-        <!--
-          指向站点首页的次要按钮，加一道分隔线与上方导航区分开。
-          文案用「访问前端」而不是「返回助手」：管理端与用户端是两个平行的
-          面向，管理员未必是从对话页过来的，说「返回」并不准确；
-          也不该默认把管理员带进某个具体功能页。
-        -->
-        <div class="admin__back-wrap">
-          <RouterLink to="/" class="admin__back">
-            <TravelIcon name="arrow-left" :size="15" />
-            访问前端
+    <div class="admin__workspace">
+      <header class="admin__topbar">
+        <div class="admin__topbar-title">
+          <h1 class="admin__h1">{{ currentNav.label }}</h1>
+          <p class="admin__desc">{{ currentNav.desc }}</p>
+        </div>
+        <div class="admin__topbar-ops">
+          <ThemeToggle />
+          <RouterLink to="/" class="admin__top-back">
+            <TravelIcon name="compass" :size="15" />
+            <span>返回站点</span>
           </RouterLink>
         </div>
-      </aside>
+      </header>
 
-      <section class="admin__main">
-        <header class="page-head">
-          <h1 class="page-title">{{ currentTitle }}</h1>
-        </header>
+      <main id="main" tabindex="-1" class="admin__content">
         <RouterView />
-      </section>
+      </main>
     </div>
   </div>
 </template>
 
 <style scoped>
-.admin { min-height: 100vh; display: flex; flex-direction: column; }
-.admin__inner {
+.admin {
+  min-height: 100vh;
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 32px;
-  padding: 32px 0 64px;
-  flex: 1;
-  align-items: start;
+  grid-template-columns: 240px minmax(0, 1fr);
+  background: var(--bg);
 }
 
-.admin__side { position: sticky; top: calc(var(--nav-h) + 24px); }
+/* ==================== 左侧固定侧边栏 ==================== */
+.admin__side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 14px 18px;
+  background: var(--panel);
+  border-right: 1px solid var(--hairline);
+}
 
-.admin__brand { margin-bottom: 20px; }
-.admin__brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px 18px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+.admin__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.admin__logo-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+.admin__logo-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.admin__logo-text {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: var(--text);
+}
+.admin__logo-text em {
+  font-style: normal;
+  color: var(--prim);
+}
 .admin__badge {
-  display: inline-block;
-  font-family: var(--mono);
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: var(--grad);
-  color: #fff;
-}
-.admin__who {
-  margin-top: 8px;
-  font-size: 0.82rem;
-  color: var(--text2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--prim);
 }
 
-.admin__nav { display: flex; flex-direction: column; gap: 2px; }
-.admin__nav a {
-  display: block;
-  padding: 9px 12px;
-  border-radius: var(--r-s);
-  font-size: 0.9rem;
-  color: var(--text2);
-  transition: background-color 0.18s, color 0.18s;
+.admin__nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
 }
-.admin__nav a:hover { background: var(--surface-soft); color: var(--text); }
-.admin__nav a.is-active {
+.admin__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text2);
+  transition: background-color 0.16s, color 0.16s;
+}
+.admin__link :deep(svg) {
+  color: var(--text3);
+  transition: color 0.16s;
+}
+.admin__link:hover {
+  background: var(--panel2);
+  color: var(--text);
+}
+.admin__link:hover :deep(svg) {
+  color: var(--text2);
+}
+.admin__link.is-active {
   background: var(--primary-soft);
   color: var(--prim);
   font-weight: 650;
 }
+.admin__link.is-active :deep(svg) {
+  color: var(--prim);
+}
 
-/* ---- 返回助手 ----
-   做成有边框的次要按钮：纯文字链接看起来不像能点的控件。
-   加一道上分隔线，与上方导航列表区分开——两者性质不同：
-   导航是在管理端内切换，这里是离开管理端。 */
-.admin__back-wrap {
-  margin-top: 20px;
-  padding-top: 16px;
+.admin__foot {
+  margin-top: 14px;
+  padding-top: 14px;
   border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.admin__me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+}
+.admin__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--prim);
+  font-size: 0.85rem;
+  font-weight: 750;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.admin__me-info {
+  min-width: 0;
+  flex: 1;
+}
+.admin__who {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin__role {
+  font-size: 0.7rem;
+  color: var(--text3);
+  margin-top: 1px;
 }
 
 .admin__back {
@@ -136,30 +257,130 @@ const currentTitle = computed(
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 9px 14px;
+  height: 38px;
+  padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: var(--r-s);
+  border-radius: 999px;
   background: var(--panel);
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   font-weight: 600;
   color: var(--text2);
-  transition: background-color 0.18s, border-color 0.18s, color 0.18s, transform 0.18s;
+  transition: background-color 0.16s, border-color 0.16s, color 0.16s;
 }
 .admin__back:hover {
   background: var(--panel2);
-  border-color: var(--blue-200);
+  border-color: var(--prim);
   color: var(--prim);
-  transform: translateY(-1px);
-}
-.admin__back:active {
-  transform: translateY(0);
 }
 
-.admin__main { min-width: 0; }
+/* ==================== 右侧主工作区 ==================== */
+.admin__workspace {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
 
-@media (max-width: 860px) {
-  .admin__inner { grid-template-columns: 1fr; gap: 20px; }
-  .admin__side { position: static; }
-  .admin__nav { flex-direction: row; flex-wrap: wrap; }
+.admin__topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 32px;
+  background: var(--nav-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--hairline);
+}
+.admin__topbar-title {
+  min-width: 0;
+}
+.admin__h1 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--text);
+}
+.admin__desc {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--text3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin__topbar-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.admin__top-back {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text2);
+}
+.admin__top-back:hover {
+  border-color: var(--prim);
+  color: var(--prim);
+}
+
+.admin__content {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 26px 32px 64px;
+}
+
+@media (max-width: 900px) {
+  .admin {
+    grid-template-columns: 1fr;
+  }
+  .admin__side {
+    position: static;
+    height: auto;
+    padding: 14px 16px 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .admin__brand {
+    padding: 0 2px 12px;
+    margin-bottom: 10px;
+  }
+  .admin__nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
+  }
+  .admin__nav::-webkit-scrollbar { display: none; }
+  .admin__link {
+    flex: none;
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+  }
+  .admin__foot {
+    display: none;
+  }
+  .admin__topbar {
+    padding: 12px 18px;
+  }
+  .admin__top-back {
+    display: inline-flex;
+  }
+  .admin__content {
+    padding: 20px 18px 48px;
+  }
 }
 </style>
