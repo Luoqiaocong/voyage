@@ -88,7 +88,9 @@ USER voyage
 # 刻意不加 `|| true`：预热失败就该让构建失败。若放行，得到的正是本次要修的
 # 那种「镜像能启动但 MCP 起不来」的静默故障。
 ARG DDG_MCP_PACKAGE=duckduckgo-mcp-server==0.7.0
-ENV DDG_MCP_PACKAGE=${DDG_MCP_PACKAGE}
+ENV DDG_MCP_PACKAGE=${DDG_MCP_PACKAGE} \
+    UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple/ \
+    UV_PYTHON_DOWNLOADS=never
 # 放在 USER voyage 之后：缓存落在 /home/voyage/.cache，
 # 以 root 预热会让非 root 进程无法写入（需额外 chown，反而更绕）。
 # --help 只为触发解析与下载，不真正启动服务。
