@@ -17,7 +17,7 @@ const PAGE_SIZE = 12
 
 type TripStatus = 'upcoming' | 'planning' | 'done'
 type FilterKey = 'all' | TripStatus
-type SortKey = 'updated' | 'budget-asc' | 'budget-desc' | 'days-desc'
+type SortKey = 'updated' | 'depart-asc' | 'depart-desc' | 'created-desc' | 'created-asc' | 'budget-asc' | 'budget-desc' | 'days-desc'
 
 const STATUS_META: Record<TripStatus, { label: string; cls: string }> = {
   upcoming: { label: '即将出发', cls: 'st--upcoming' },
@@ -105,7 +105,24 @@ const visibleCards = computed(() => {
       : enrichedCards.value.filter((c) => c.status === activeFilter.value)
 
   const list = [...base]
-  if (sortBy.value === 'budget-asc') {
+  if (sortBy.value === 'depart-asc' || sortBy.value === 'depart-desc') {
+    // 出发日期取行程第一天；没排日期的沉底，不参与先后比较
+    const dir = sortBy.value === 'depart-asc' ? 1 : -1
+    list.sort((a, b) => {
+      const da = parseIsoDay(a.startDate)?.getTime()
+      const db = parseIsoDay(b.startDate)?.getTime()
+      if (da == null && db == null) return 0
+      if (da == null) return 1
+      if (db == null) return -1
+      return (da - db) * dir
+    })
+  } else if (sortBy.value === 'created-desc' || sortBy.value === 'created-asc') {
+    const dir = sortBy.value === 'created-desc' ? -1 : 1
+    list.sort(
+      (a, b) =>
+        (new Date(a.it.created_at).getTime() - new Date(b.it.created_at).getTime()) * dir
+    )
+  } else if (sortBy.value === 'budget-asc') {
     list.sort((a, b) => (a.it.plan.budget ?? Number.MAX_SAFE_INTEGER) - (b.it.plan.budget ?? Number.MAX_SAFE_INTEGER))
   } else if (sortBy.value === 'budget-desc') {
     list.sort((a, b) => (b.it.plan.budget ?? -1) - (a.it.plan.budget ?? -1))
@@ -121,6 +138,25 @@ const filterTabs: { key: FilterKey; label: string }[] = [
   { key: 'planning', label: '规划中' },
   { key: 'done', label: '已完成' }
 ]
+
+/** 搜索关键词高亮：把标题按关键词切段，命中段用 <mark> 渲染（模板插值，无 XSS） */
+function highlightParts(text: string): { text: string; hit: boolean }[] {
+  const q = query.value.trim()
+  if (!q) return [{ text, hit: false }]
+  const lower = text.toLowerCase()
+  const needle = q.toLowerCase()
+  const parts: { text: string; hit: boolean }[] = []
+  let i = 0
+  for (;;) {
+    const j = lower.indexOf(needle, i)
+    if (j === -1) break
+    if (j > i) parts.push({ text: text.slice(i, j), hit: false })
+    parts.push({ text: text.slice(j, j + needle.length), hit: true })
+    i = j + needle.length
+  }
+  if (i < text.length) parts.push({ text: text.slice(i), hit: false })
+  return parts.length ? parts : [{ text, hit: false }]
+}
 
 function go(id: number) {
   openMenuId.value = null
@@ -277,6 +313,10 @@ onUnmounted(() => {
 
           <select v-model="sortBy" class="it-sort" aria-label="排序方式">
             <option value="updated">按最近更新</option>
+            <option value="depart-asc">出发日期从近到远</option>
+            <option value="depart-desc">出发日期从远到近</option>
+            <option value="created-desc">创建时间从新到旧</option>
+            <option value="created-asc">创建时间从旧到新</option>
             <option value="budget-asc">预算从低到高</option>
             <option value="budget-desc">预算从高到低</option>
             <option value="days-desc">天数从多到少</option>
@@ -404,7 +444,7 @@ onUnmounted(() => {
             </div>
 
             <div class="trip__body">
-              <h3 class="trip__title">{{ c.it.plan.destination }}</h3>
+              <h3 class="trip__title"><template v-for="(part, pi) in highlightParts(c.it.plan.destination)" :key="pi"><mark v-if="part.hit" class="trip__hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></h3>
 
               <div class="trip__meta">
                 <span>
@@ -990,5 +1030,9 @@ onUnmounted(() => {
   .it-controls { flex-direction: column; align-items: stretch; }
   .trip-grid { grid-template-columns: 1fr; gap: 16px; }
   .trip-add { min-height: 180px; }
+}
+.trip__hl {
+  background: var(--gold-soft); color: inherit;
+  border-radius: 3px; padding: 0 1px;
 }
 </style>

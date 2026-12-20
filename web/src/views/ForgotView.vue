@@ -272,7 +272,7 @@ const pwdMismatch = computed(
 
             <p v-if="errors.form" class="fg-err fg-err--form">{{ errors.form }}</p>
 
-            <button class="btn btn-primary btn--block btn--lg" type="submit" :disabled="loading">
+            <button class="btn btn-cta btn--block btn--lg" type="submit" :disabled="loading">
               {{ loading ? '验证中…' : '下一步' }}
             </button>
           </form>
@@ -344,7 +344,7 @@ const pwdMismatch = computed(
 
             <p v-if="errors.form" class="fg-err fg-err--form">{{ errors.form }}</p>
 
-            <button class="btn btn-primary btn--block btn--lg" type="submit" :disabled="loading">
+            <button class="btn btn-cta btn--block btn--lg" type="submit" :disabled="loading">
               {{ loading ? '提交中…' : '完成并登录' }}
             </button>
           </form>

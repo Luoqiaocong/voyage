@@ -12,7 +12,6 @@ import { login, register, sendCode } from '@/api/user'
 import { useUserStore } from '@/stores/user'
 import { useUiStore } from '@/stores/ui'
 import { useTheme } from '@/composables/useTheme'
-import TravelScene from '@/components/TravelScene.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { AUTH_COPY, AUTH_SCENES } from '@/constants/copy'
 
@@ -38,7 +37,15 @@ const mode = ref<Mode>(initial === 'register' ? 'register' : 'login')
 const slideIndex = computed(() => (mode.value === 'login' ? 0 : 1))
 const loading = ref(false)
 
-/* ---------------- 场景轮换 ---------------- */
+/* ---------------- 场景轮换 ----------------
+ * 左侧大图与首页轮播同源：图床上的纯自然实景（无城市风景）。
+ * 与 AUTH_SCENES 的文案顺序一一对应，换文案时记得同步这里。 */
+const SCENE_PHOTOS = [
+  { src: 'https://img.heiseven.top/file/background/wmnNivy7.jpg', place: '张家界 · 云海' },
+  { src: 'https://img.heiseven.top/file/background/U74BfLHw.jpg', place: '青海湖 · 油菜花' },
+  { src: 'https://img.heiseven.top/file/background/x5bzIghg.jpg', place: '新疆 · 赛里木湖' },
+  { src: 'https://img.heiseven.top/file/background/6BRfyVhh.jpg', place: '桂林 · 漓江' }
+]
 const sceneIdx = ref(0)
 let sceneTimer: number | null = null
 const scene = computed(() => AUTH_SCENES[sceneIdx.value])
@@ -84,6 +91,20 @@ const codeInputEl = ref<HTMLInputElement | null>(null)
 const loginPwdEl = ref<HTMLInputElement | null>(null)
 /** 「收不到验证码」的自助排查列表是否展开 */
 const showCodeHelp = ref(false)
+
+/** 注册密码强度：长度 + 字符类别，0-4 档，仅作提示不拦截提交 */
+const pwdStrength = computed(() => {
+  const v = regForm.password
+  if (!v) return 0
+  let score = v.length >= 8 ? 1 : 0
+  if (v.length >= 12) score += 1
+  if (/[a-zA-Z]/.test(v) && /\d/.test(v)) score += 1
+  if (/[^a-zA-Z0-9]/.test(v)) score += 1
+  return Math.min(score, 4)
+})
+const pwdStrengthLabel = computed(
+  () => ['', '偏弱', '还行', '不错', '很稳'][pwdStrength.value]
+)
 
 const showLoginPwd = ref(false)
 const showRegPwd = ref(false)
@@ -333,7 +354,20 @@ function handleThirdParty() {
   <main id="main" tabindex="-1" class="auth">
     <!-- ==================== 左侧：旅行场景 ==================== -->
     <section class="auth__scene" aria-hidden="true">
-      <TravelScene :scene="scene.key" :depth="1 + parallax * 0.35" />
+      <div class="auth__photos">
+        <img
+          v-for="(photo, i) in SCENE_PHOTOS"
+          :key="photo.src"
+          class="auth__photo"
+          :class="{ 'auth__photo--on': i === sceneIdx }"
+          :src="photo.src"
+          alt=""
+          :loading="i === 0 ? 'eager' : 'lazy'"
+          :style="{ transform: `scale(1.06) translateX(${parallax * -10}px)` }"
+        />
+        <div class="auth__photo-shade"></div>
+      </div>
+      <span class="auth__place">{{ SCENE_PHOTOS[sceneIdx].place }}</span>
 
       <!-- 场景文案 -->
       <div class="auth__scene-copy">
@@ -503,12 +537,12 @@ function handleThirdParty() {
                   <RouterLink to="/forgot" class="link-btn">忘记密码？</RouterLink>
                 </div>
 
-                <p v-if="errors.form" class="form-err form-err--block">
+                <p v-if="errors.form" class="form-err form-err--block" role="alert">
                   <TravelIcon name="alert" :size="14" />{{ errors.form }}
                 </p>
 
-                <button class="btn btn-primary btn--block btn--lg" type="submit" :disabled="loading || mode !== 'login'">
-                  <template v-if="loading">正在登机…</template>
+                <button class="btn btn-cta btn--block btn--lg auth__submit" type="submit" :disabled="loading || mode !== 'login'">
+                  <template v-if="loading"><span class="auth__spinner" aria-hidden="true"></span>正在登机…</template>
                   <template v-else>
                     继续我的旅程
                     <TravelIcon name="arrow-right" :size="17" />
@@ -643,17 +677,27 @@ function handleThirdParty() {
                       <TravelIcon :name="showRegPwd ? 'eye-off' : 'eye'" :size="16" />
                     </button>
                   </div>
+                  <div v-if="regForm.password" class="pwd-meter" aria-live="polite">
+                    <span class="pwd-meter__track">
+                      <span
+                        class="pwd-meter__fill"
+                        :class="`pwd-meter__fill--${pwdStrength}`"
+                        :style="{ width: `${pwdStrength * 25}%` }"
+                      ></span>
+                    </span>
+                    <span class="pwd-meter__label">密码强度 · {{ pwdStrengthLabel }}</span>
+                  </div>
                   <p v-if="errors.password" class="form-err">
                     <TravelIcon name="alert" :size="14" />{{ errors.password }}
                   </p>
                 </div>
 
-                <p v-if="errors.form" class="form-err form-err--block">
+                <p v-if="errors.form" class="form-err form-err--block" role="alert">
                   <TravelIcon name="alert" :size="14" />{{ errors.form }}
                 </p>
 
-                <button class="btn btn-primary btn--block btn--lg" type="submit" :disabled="loading || mode !== 'register'">
-                  <template v-if="loading">正在准备行囊…</template>
+                <button class="btn btn-cta btn--block btn--lg auth__submit" type="submit" :disabled="loading || mode !== 'register'">
+                  <template v-if="loading"><span class="auth__spinner" aria-hidden="true"></span>正在准备行囊…</template>
                   <template v-else>
                     注册并出发
                     <TravelIcon name="plane" :size="17" />
@@ -1231,5 +1275,97 @@ function handleThirdParty() {
 @media (max-width: 720px) and (max-height: 460px) {
   .auth__scene { display: none; }
   .auth__panel { margin-top: 0; border-radius: 0; }
+}
+
+/* ==================== 实景照片层（图床纯自然图） ==================== */
+.auth__photos { position: absolute; inset: 0; overflow: hidden; background: #0b2a4a; }
+.auth__photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: 0;
+  transition: opacity 1.1s ease, transform 0.6s ease-out;
+}
+.auth__photo--on { opacity: 1; animation: auth-kenburns 7s ease-out forwards; }
+@keyframes auth-kenburns { from { scale: 1; } to { scale: 1.07; } }
+.auth__photo-shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 24, 44, 0.34) 0%, transparent 32%),
+    linear-gradient(0deg, rgba(6, 24, 44, 0.72) 0%, rgba(6, 24, 44, 0.18) 46%, transparent 70%);
+}
+.auth__place {
+  position: absolute; top: 44px; right: 44px; z-index: 2;
+  padding: 6px 13px; border-radius: 999px;
+  background: rgba(8, 28, 50, 0.42); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  font-size: 0.78rem; font-weight: 650; letter-spacing: 0.04em;
+}
+/* 照片上的文案改白字 */
+.scene-copy__eyebrow { color: rgba(255, 255, 255, 0.82); }
+.scene-copy__title { color: #fff; text-shadow: 0 2px 18px rgba(4, 20, 38, 0.45); }
+.scene-copy__desc { color: rgba(255, 255, 255, 0.88); }
+.scene-dot { background: rgba(255, 255, 255, 0.42); }
+.scene-dot:hover { background: rgba(255, 255, 255, 0.75); }
+.scene-dot--on { background: #fff; }
+.auth__brand { color: #fff; }
+.auth__brand-text em { color: #7dd3fc; }
+.auth__brand-mark { background: rgba(255, 255, 255, 0.92); border-color: transparent; }
+
+/* ==================== 表单卡片 ==================== */
+.auth__panel { background: var(--grad-wash); }
+.auth__panel-inner {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-l);
+  box-shadow: var(--shadow-lift);
+  padding: 30px 30px 26px;
+}
+.auth__bar { margin-bottom: 26px; }
+.auth__tabs { border-radius: 14px; }
+.auth__tab--on { color: var(--prim); }
+.auth .input {
+  border-radius: 12px; padding-top: 12px; padding-bottom: 12px;
+  background: var(--panel);
+}
+.auth .input:focus {
+  border-color: var(--blue-500);
+  box-shadow: 0 0 0 4px var(--primary-soft);
+}
+.auth .input-icon:focus-within > svg { color: var(--blue-600); }
+.auth__submit { gap: 9px; border-radius: 13px; }
+.auth__spinner {
+  width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.45); border-top-color: #fff;
+  animation: auth-spin 0.7s linear infinite;
+}
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+.form-err--block { animation: auth-shake 0.32s ease; }
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.pwd-meter { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.pwd-meter__track {
+  flex: 1; height: 5px; border-radius: 999px;
+  background: var(--panel2); overflow: hidden;
+}
+.pwd-meter__fill { display: block; height: 100%; border-radius: 999px; transition: width 0.3s ease, background 0.3s ease; }
+.pwd-meter__fill--0, .pwd-meter__fill--1 { background: var(--danger); }
+.pwd-meter__fill--2 { background: var(--gold-500); }
+.pwd-meter__fill--3 { background: var(--cyan-500); }
+.pwd-meter__fill--4 { background: var(--green-500, #38a169); }
+.pwd-meter__label { font-size: 0.74rem; color: var(--text3); white-space: nowrap; }
+/* 第三方按钮改横排统一高度 */
+.oauth__btn { flex-direction: row; justify-content: center; padding: 11px 6px; border-radius: 12px; }
+@media (max-width: 720px) {
+  .auth__panel { background: var(--bg); }
+  .auth__panel-inner { border: none; box-shadow: none; padding: 0; background: transparent; }
+  .auth__place { top: 20px; right: 22px; }
+  .auth__scene { border-radius: 0 0 26px 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth__photo--on { animation: none; }
+  .form-err--block { animation: none; }
 }
 </style>

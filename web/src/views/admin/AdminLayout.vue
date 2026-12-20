@@ -9,6 +9,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import TravelIcon from '@/components/TravelIcon.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -32,7 +33,10 @@ const currentTitle = computed(
     <div class="container container--wide admin__inner">
       <aside class="admin__side">
         <div class="admin__brand">
-          <span class="admin__badge">ADMIN</span>
+          <div class="admin__brand-row">
+            <span class="admin__badge">ADMIN</span>
+            <ThemeToggle />
+          </div>
           <p class="admin__who">{{ user.userInfo?.username || user.userInfo?.email || '管理员' }}</p>
         </div>
 
@@ -80,6 +84,7 @@ const currentTitle = computed(
 .admin__side { position: sticky; top: calc(var(--nav-h) + 24px); }
 
 .admin__brand { margin-bottom: 20px; }
+.admin__brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .admin__badge {
   display: inline-block;
   font-family: var(--mono);

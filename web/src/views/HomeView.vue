@@ -103,36 +103,68 @@ interface HeroSlide {
 
 const heroSlides: HeroSlide[] = [
   {
-    id: 'beijing-palace',
-    image: '/scenes/beijing-palace.jpg',
-    alt: '北京故宫晴日航拍全景',
-    location: '北京 · 故宫',
-    pos: 'center 42%',
-    prompt: '帮我规划广州到北京的 3 天行程，预算 3000，含故宫与胡同'
+    id: 'zhangjiajie',
+    image: 'https://img.heiseven.top/file/background/wmnNivy7.jpg',
+    alt: '张家界云海石柱航拍',
+    location: '张家界 · 云海',
+    pos: 'center 45%',
+    prompt: '帮我规划张家界 3 天行程，想看云海石柱和天门山，节奏别太赶'
+  },
+  {
+    id: 'chaka-salt-lake',
+    image: 'https://img.heiseven.top/file/background/xwmCmLKO.jpg',
+    alt: '茶卡盐湖天空之镜倒影',
+    location: '茶卡盐湖 · 天空之镜',
+    pos: 'center 55%',
+    prompt: '帮我规划茶卡盐湖 2 天行程，想看天空之镜和盐湖日落'
+  },
+  {
+    id: 'changbai-tianchi',
+    image: 'https://img.heiseven.top/file/background/9Ffvn90w.jpg',
+    alt: '长白山天池深蓝湖面',
+    location: '长白山 · 天池',
+    pos: 'center 45%',
+    prompt: '帮我规划长白山 3 天行程，想登顶看天池和瀑布温泉'
+  },
+  {
+    id: 'sayram-lake',
+    image: 'https://img.heiseven.top/file/background/x5bzIghg.jpg',
+    alt: '新疆赛里木湖碧蓝湖面与雪山草原',
+    location: '新疆 · 赛里木湖',
+    pos: 'center 50%',
+    prompt: '帮我规划新疆赛里木湖 4 天自驾行程，想环湖看雪山草原'
+  },
+  {
+    id: 'qinghai-lake',
+    image: 'https://img.heiseven.top/file/background/U74BfLHw.jpg',
+    alt: '青海湖油菜花海与深蓝湖面',
+    location: '青海湖 · 油菜花',
+    pos: 'center 55%',
+    prompt: '帮我规划青海湖 3 天行程，夏天去看油菜花和环湖骑行'
+  },
+  {
+    id: 'dunhuang',
+    image: 'https://img.heiseven.top/file/background/GpSQ4IKN.jpg',
+    alt: '敦煌鸣沙山月牙泉落日',
+    location: '敦煌 · 鸣沙山',
+    pos: 'center 50%',
+    prompt: '帮我规划敦煌 3 天行程，想去鸣沙山月牙泉和莫高窟'
+  },
+  {
+    id: 'huangshan',
+    image: 'https://img.heiseven.top/file/background/OVPeNT7W.jpg',
+    alt: '黄山云海奇松',
+    location: '黄山 · 云海',
+    pos: 'center 45%',
+    prompt: '帮我规划黄山 2 天行程，想住山顶看日出云海'
   },
   {
     id: 'guilin-lijiang',
-    image: '/scenes/hero-guilin.jpg',
-    alt: '桂林漓江晴日喀斯特峰林与竹筏',
+    image: 'https://img.heiseven.top/file/background/6BRfyVhh.jpg',
+    alt: '桂林漓江喀斯特峰林',
     location: '桂林 · 漓江',
     pos: 'center 48%',
     prompt: '帮我规划桂林阳朔 4 天山水慢游，包含漓江竹筏与遇龙河骑行'
-  },
-  {
-    id: 'lijiang-snow',
-    image: '/scenes/hero-lijiang.jpg',
-    alt: '丽江古城青瓦与晴日玉龙雪山',
-    location: '丽江 · 玉龙雪山',
-    pos: 'center 40%',
-    prompt: '帮我规划丽江 4 天行程，想去玉龙雪山、蓝月谷和束河古镇，节奏别太赶'
-  },
-  {
-    id: 'xiamen-gulangyu',
-    image: '/scenes/hero-xiamen.jpg',
-    alt: '厦门鼓浪屿红瓦绿树与晴日碧海',
-    location: '厦门 · 鼓浪屿',
-    pos: 'center 46%',
-    prompt: '帮我规划厦门鼓浪屿 3 天海滨度假行程，预算 2800，想看日落吃海鲜'
   }
 ]
 
