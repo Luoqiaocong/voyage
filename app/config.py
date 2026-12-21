@@ -79,6 +79,24 @@ class VoyageConfig(BaseSettings):
     # 部署到服务器时务必改成实际可访问的地址，否则分享出去的链接点不开。
     SHARE_BASE_URL: str = "http://localhost:5173"
 
+    # ---------- 第三方 OAuth 登录（可选，按需配置对应凭据即启用）----------
+    LINUXDO_CLIENT_ID: str = ""
+    LINUXDO_CLIENT_SECRET: str = ""
+    LINUXDO_REDIRECT_URI: str = "https://v.hiseven.cn/api/v1/auth/linuxdo/callback"
+
+    GITHUB_CLIENT_ID: str = ""
+    GITHUB_CLIENT_SECRET: str = ""
+    GITHUB_REDIRECT_URI: str = "https://v.hiseven.cn/api/v1/auth/github/callback"
+
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "https://v.hiseven.cn/api/v1/auth/google/callback"
+
+    # 后端专用 OAuth 验票中转（例如自建 Cloudflare Worker 白名单接口）。
+    # 仅用于服务器向三方换 token / 拉 userinfo，不影响浏览器直连官方授权页；留空则直连。
+    OAUTH_RELAY_URL: str = ""
+    OAUTH_RELAY_SECRET: str = ""
+
     # ---------- 跨域 ----------
     # 留空 = 允许所有来源（开发便利）。生产环境应显式列出前端域名。
     # 同源部署（nginx 把 /api 反代到后端）时无需配置此项。

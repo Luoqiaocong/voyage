@@ -259,3 +259,8 @@ Windows 上请务必使用 `uv run python run.py`，不要直接用 `uvicorn`。
 *Voyage AI · 持续迭代中*
 
 </div>
+---
+
+## 🔗 友情链接
+
+- [LINUX DO](https://linux.do) — 新的理想型社区

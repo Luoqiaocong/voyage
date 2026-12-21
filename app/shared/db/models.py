@@ -35,7 +35,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, comment="用户ID")
     
-    email: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, index=True, comment="用户邮箱")
+    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True, comment="用户邮箱")
     
     username: Mapped[str] = mapped_column(
             String(64), index=True, nullable=False
@@ -78,6 +78,45 @@ class User(Base):
            back_populates="user", # 双向关系的另一侧：在 Conversation 模型中，对应的属性叫 user
            cascade="all, delete-orphan",
        )
+
+    identities: Mapped[list["UserIdentity"]] = relationship(
+           back_populates="user",
+           cascade="all, delete-orphan",
+       )
+
+
+class UserIdentity(Base):
+    """第三方 OAuth 身份绑定表（支持 LINUX DO / GitHub / Google 等多平台扩展）。"""
+    __tablename__ = "user_identities"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, comment="主键")
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+        comment="关联的本地用户ID",
+    )
+    provider: Mapped[str] = mapped_column(
+        String(32), nullable=False, comment="三方平台标识：linuxdo / github / google"
+    )
+    provider_uid: Mapped[str] = mapped_column(
+        String(128), nullable=False, comment="平台侧唯一稳定用户ID（如 Google sub / GitHub id）"
+    )
+    provider_email: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, comment="平台返回的邮箱（仅供参考与审计）"
+    )
+    provider_username: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, comment="平台返回的用户名/昵称"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False, comment="绑定时间（UTC）"
+    )
+
+    user: Mapped["User"] = relationship(back_populates="identities")
+
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_uid", name="uq_user_identities_provider_uid"),
+    )
 
 
 class Conversation(Base):

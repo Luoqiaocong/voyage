@@ -76,3 +76,13 @@ export async function deleteAccount(code: string): Promise<void> {
 export async function getAvatars(): Promise<AvatarLibrary> {
   return http.get('/users/avatars')
 }
+
+export type OAuthProvider = 'linuxdo' | 'github' | 'google'
+
+export async function getOAuthProviders(): Promise<{ providers: OAuthProvider[] }> {
+  return http.get('/auth/oauth/providers')
+}
+
+export async function exchangeOAuthCode(code: string): Promise<LoginResult> {
+  return http.post('/auth/oauth/exchange', { code })
+}

@@ -7,7 +7,15 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { login, register, sendCode } from '@/api/user'
+import {
+  exchangeOAuthCode,
+  getOAuthProviders,
+  login,
+  register,
+  sendCode,
+  type OAuthProvider
+} from '@/api/user'
+import { API_BASE_URL } from '@/api/http'
 import { useUserStore } from '@/stores/user'
 import { useUiStore } from '@/stores/ui'
 import AppNavbar from '@/components/AppNavbar.vue'
@@ -25,6 +33,15 @@ const ui = useUiStore()
 const initial = route.query.tab
 const mode = ref<Mode>(initial === 'register' ? 'register' : 'login')
 const loading = ref(false)
+const oauthProviders = ref<OAuthProvider[]>([])
+const oauthPending = ref<OAuthProvider | null>(null)
+const oauthExchanging = ref(false)
+
+const OAUTH_META: Record<OAuthProvider, { label: string }> = {
+  linuxdo: { label: 'LINUX DO' },
+  github: { label: 'GitHub' },
+  google: { label: 'Google' }
+}
 
 const loginForm = reactive({ email: '', password: '' })
 const remember = ref(true)
@@ -73,7 +90,61 @@ onMounted(() => {
   } catch {
     /* 忽略 */
   }
+  void loadOAuthProviders()
+
+  const oauthError = route.query.oauth_error
+  if (typeof oauthError === 'string' && oauthError) {
+    errors.form = oauthError
+    ui.toast(oauthError, 'error')
+    void cleanOAuthQuery()
+  }
+
+  const oauthCode = route.query.oauth_code
+  if (typeof oauthCode === 'string' && oauthCode) {
+    void handleOAuthExchange(oauthCode)
+  }
 })
+
+async function loadOAuthProviders() {
+  try {
+    const res = await getOAuthProviders()
+    oauthProviders.value = Array.isArray(res?.providers) ? res.providers : []
+  } catch {
+    oauthProviders.value = []
+  }
+}
+
+async function cleanOAuthQuery() {
+  const nextQuery = { ...route.query }
+  delete nextQuery.oauth_code
+  delete nextQuery.oauth_error
+  await router.replace({ path: route.path, query: nextQuery })
+}
+
+function startOAuth(provider: OAuthProvider) {
+  if (loading.value || oauthExchanging.value) return
+  oauthPending.value = provider
+  window.location.href = `${API_BASE_URL}/auth/${provider}/login`
+}
+
+async function handleOAuthExchange(code: string) {
+  oauthExchanging.value = true
+  try {
+    const res = await exchangeOAuthCode(code)
+    user.setAuth(res)
+    await user.fetchUserInfo(true)
+    ui.toast(AUTH_COPY.loginSuccess, 'success')
+    await router.replace(withExample(safeRedirect()))
+  } catch (e: any) {
+    user.clearAuth()
+    const msg = e?.message ?? '第三方登录失败，请重试'
+    errors.form = msg
+    ui.toast(msg, 'error')
+    await cleanOAuthQuery()
+  } finally {
+    oauthExchanging.value = false
+  }
+}
 onUnmounted(() => {
   stopTimer()
 })
@@ -324,9 +395,9 @@ async function handleRegister() {
             {{ errors.form }}
           </p>
 
-          <button class="auth__submit" type="submit" :disabled="loading">
-            <template v-if="loading">
-              <span class="auth__spinner" aria-hidden="true"></span>正在登录…
+          <button class="auth__submit" type="submit" :disabled="loading || oauthExchanging">
+            <template v-if="loading || oauthExchanging">
+              <span class="auth__spinner" aria-hidden="true"></span>{{ oauthExchanging ? '正在完成第三方登录…' : '正在登录…' }}
             </template>
             <template v-else>登录</template>
           </button>
@@ -442,13 +513,49 @@ async function handleRegister() {
             {{ errors.form }}
           </p>
 
-          <button class="auth__submit" type="submit" :disabled="loading">
+          <button class="auth__submit" type="submit" :disabled="loading || oauthExchanging">
             <template v-if="loading">
               <span class="auth__spinner" aria-hidden="true"></span>正在注册…
             </template>
             <template v-else>注册</template>
           </button>
         </form>
+
+        <!-- ==================== 第三方登录 ==================== -->
+        <div v-if="oauthProviders.length" class="auth__oauth">
+          <div class="auth__divider" aria-hidden="true">
+            <span>其他方式登录</span>
+          </div>
+          <div class="auth__oauth-grid" :class="`auth__oauth-grid--${oauthProviders.length}`">
+            <button
+              v-for="p in oauthProviders"
+              :key="p"
+              type="button"
+              class="auth__oauth-btn"
+              :disabled="loading || oauthExchanging || oauthPending !== null"
+              @click="startOAuth(p)"
+            >
+              <!-- LINUX DO -->
+              <svg v-if="p === 'linuxdo'" class="auth__oauth-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="#1c1c1e" />
+                <path d="M5.2 9.4A7.2 7.2 0 0 1 18.8 9.4Z" fill="#f0f0f0" />
+                <path d="M5.2 14.6A7.2 7.2 0 0 0 18.8 14.6Z" fill="#ffb003" />
+              </svg>
+              <!-- GitHub -->
+              <svg v-else-if="p === 'github'" class="auth__oauth-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
+              </svg>
+              <!-- Google -->
+              <svg v-else class="auth__oauth-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M21.8 12.23c0-.72-.06-1.41-.18-2.07H12v3.92h5.49a4.69 4.69 0 0 1-2.04 3.08v2.56h3.3c1.93-1.78 3.05-4.4 3.05-7.49Z" />
+                <path fill="#34A853" d="M12 22c2.76 0 5.07-.91 6.75-2.48l-3.3-2.56c-.91.61-2.08.98-3.45.98-2.66 0-4.91-1.8-5.71-4.21H2.88v2.64A10 10 0 0 0 12 22Z" />
+                <path fill="#FBBC05" d="M6.29 13.73A5.99 5.99 0 0 1 5.97 12c0-.6.11-1.18.32-1.73V7.63H2.88A10 10 0 0 0 2 12c0 1.61.39 3.14 1.08 4.49l3.21-2.76Z" />
+                <path fill="#EA4335" d="M12 6.06c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.06 2.99 14.76 2 12 2a10 10 0 0 0-9.12 5.63l3.41 2.64C7.09 7.86 9.34 6.06 12 6.06Z" />
+              </svg>
+              <span>{{ oauthPending === p ? '跳转中…' : OAUTH_META[p].label }}</span>
+            </button>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -819,10 +926,76 @@ async function handleRegister() {
   to { transform: rotate(360deg); }
 }
 
+/* ==================== 第三方登录（克制纯白胶囊） ==================== */
+.auth__oauth {
+  width: 100%;
+  margin-top: 24px;
+}
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text3);
+  font-size: 0.78rem;
+  margin-bottom: 14px;
+}
+.auth__divider::before,
+.auth__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--hairline);
+}
+.auth__oauth-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.auth__oauth-grid--1 {
+  grid-template-columns: 1fr;
+}
+.auth__oauth-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.auth__oauth-btn {
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.16s, border-color 0.16s, transform 0.16s, box-shadow 0.16s;
+}
+.auth__oauth-btn:hover:not(:disabled) {
+  background: var(--panel2);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+.auth__oauth-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+.auth__oauth-ico {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
 @media (max-width: 560px) {
   .auth { padding: 36px 18px 56px; }
+  .auth__oauth-grid { gap: 8px; }
+  .auth__oauth-btn { font-size: 0.78rem; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .auth__submit { transition: none; }
+  .auth__submit, .auth__oauth-btn { transition: none; }
 }
 </style>

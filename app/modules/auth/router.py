@@ -12,9 +12,36 @@ from app.shared.ratelimit import (
 )
 
 from .schemas import AccessTokenRequest, EmailCodeRequest, VerifyEmailRequest
+from . import oauth
 from .service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"], route_class=UnifiedRoute)
+
+
+@router.get("/oauth/providers", summary="查询已启用的第三方登录平台")
+async def oauth_providers():
+    return {"providers": oauth.list_configured_providers()}
+
+
+@router.post("/oauth/exchange", summary="第三方登录一次性 code 换 token")
+async def oauth_exchange(payload: dict):
+    return await oauth.exchange(str(payload.get("code", "")))
+
+
+@router.get("/{provider}/login", summary="第三方 OAuth 登录跳转")
+async def oauth_login(provider: oauth.ProviderName):
+    return oauth.login_redirect(provider)
+
+
+@router.get("/{provider}/callback", summary="第三方 OAuth 登录回调")
+async def oauth_callback(
+    provider: oauth.ProviderName,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    db=Depends(oauth.get_db),
+):
+    return await oauth.callback(provider, code=code, state=state, error=error, db=db)
 
 
 @cbv(router)
