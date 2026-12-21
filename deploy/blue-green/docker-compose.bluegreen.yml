@@ -14,13 +14,13 @@
 
 x-backend-slot: &backend-slot
   build:
-    context: ../..
+    context: .
     dockerfile: Dockerfile
   image: voyage-backend:latest
   restart: unless-stopped
   stop_grace_period: 65s
   env_file:
-    - ../../.env
+    - .env
   environment:
     REDIS_URL: redis://redis:6379/7
     REDIS_HOST: redis
@@ -30,7 +30,7 @@ x-backend-slot: &backend-slot
     SHARE_BASE_URL: ${SHARE_BASE_URL:-http://localhost}
     LOG_TO_FILE: "true"
   volumes:
-    - ../../data:/app/data
+    - ./data:/app/data
   healthcheck:
     test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
     interval: 10s
@@ -62,4 +62,4 @@ services:
   web:
     depends_on: !reset []
     volumes:
-      - ./upstream.inc:/etc/nginx/conf.d/upstream.inc:ro
+      - ./deploy/blue-green/upstream.inc:/etc/nginx/conf.d/upstream.inc:ro
