@@ -535,13 +535,20 @@ async function handleRegister() {
               :disabled="loading || oauthExchanging || oauthPending !== null"
               @click="startOAuth(p)"
             >
-              <!-- LINUX DO -->
-              <img
-                v-if="p === 'linuxdo'"
-                class="auth__oauth-ico auth__oauth-ico--img"
-                src="https://img.heiseven.top/file/logo/2UybByRr.png"
-                alt=""
-              />
+              <!-- LINUX DO（内联矢量：黑 / 白 / 金三段圆徽，零外链依赖） -->
+              <svg v-if="p === 'linuxdo'" class="auth__oauth-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <defs>
+                  <clipPath id="linuxdo-badge-clip">
+                    <circle cx="12" cy="12" r="10.5" />
+                  </clipPath>
+                </defs>
+                <g clip-path="url(#linuxdo-badge-clip)">
+                  <rect x="0" y="0" width="24" height="7.6" fill="#1C1C1E" />
+                  <rect x="0" y="7.6" width="24" height="8.8" fill="#F2F2F2" />
+                  <rect x="0" y="16.4" width="24" height="7.6" fill="#FFB003" />
+                </g>
+                <circle cx="12" cy="12" r="10.5" fill="none" stroke="rgba(15,23,42,0.14)" stroke-width="0.9" />
+              </svg>
               <!-- GitHub -->
               <svg v-else-if="p === 'github'" class="auth__oauth-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
@@ -989,10 +996,6 @@ async function handleRegister() {
   width: 17px;
   height: 17px;
   flex-shrink: 0;
-}
-.auth__oauth-ico--img {
-  border-radius: 50%;
-  object-fit: cover;
 }
 
 @media (max-width: 560px) {
