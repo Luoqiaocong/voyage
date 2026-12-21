@@ -536,7 +536,7 @@ async function consumeLiveStream(
       abortCtl = null
       userStopped = false
       resetStream()
-      scrollToBottom(true)
+      scrollToBottom(false)
       composerRef.value?.focus()
     }
   }
@@ -1030,10 +1030,9 @@ onUnmounted(() => {
 })
 
 watch(streaming, (v) => {
-  // 生成结束时强制把最终内容带到视野：用户可能刚发完就往下翻，
-  // 但结果出来时应当能看到（这是他等待的东西）。
-  // 若此时他正停在底部附近，这个调用本身也不会有副作用。
-  if (!v) scrollToBottom(false, true)
+  // 生成结束时若用户仍在底部，顺手贴合一次（避免快捷芯片展开顶高底部）；
+  // 若用户正在翻看上面的历史，绝不强行拽回底部。
+  if (!v) scrollToBottom(false, false)
 })
 </script>
 
@@ -2361,7 +2360,6 @@ watch(streaming, (v) => {
   flex: 1;
   overflow-y: auto;
   padding: 32px clamp(24px, 5vw, 60px) 24px;
-  scroll-behavior: smooth;
 }
 
 /* ==================== 响应式 ==================== */

@@ -38,34 +38,46 @@ export function useChatAutoScroll(scrollEl: Ref<HTMLElement | null>) {
   /** 上一次观察到的 scrollTop，用于识别「用户主动上滑」 */
   let lastScrollTop = 0
 
+  /**
+   * 程序性滚动保护截止时间戳（ms）。
+   *
+   * 发送新消息 / 切换会话的瞬间，输入区会从多行缩回单行、历史消息操作条会隐藏，
+   * 容器 clientHeight/scrollHeight 变化会让浏览器被动夹小 scrollTop，触发 scroll 事件。
+   * 在这个短暂窗口内忽略 scrollTop 变小，避免程序把自己误判为「用户往上拉」。
+   * 一旦用户真的触发滚轮/触摸/键盘上翻，立即清零退出保护。
+   */
+  let programmaticUntil = 0
+
   /** jumpToBottom 的补正定时器句柄；卸载时需清理，避免作用于已销毁组件 */
   let jumpTimer: number | null = null
 
-  onUnmounted(() => {
+  function clearJumpTimer() {
     if (jumpTimer !== null) {
       window.clearTimeout(jumpTimer)
       jumpTimer = null
     }
-  })
+  }
+
+  onUnmounted(clearJumpTimer)
+
+  function snapBottom(el: HTMLElement) {
+    el.scrollTop = el.scrollHeight
+    lastScrollTop = el.scrollTop
+  }
 
   /**
    * 容器滚动时维护两件事：
    *   1. 识别**用户主动上滑**（位置相对上次变小）→ 停止自动跟随；
    *   2. 用户已滚回最底 → 恢复自动跟随。
-   *
-   * 为什么用「scrollTop 变小」而不是「gap 变大」来判定用户上滑：
-   *   流式输出会让内容变长，gap 被动变大，但这不代表用户想看历史。
-   *   而 scrollTop 变小只可能来自用户（拖动滚动条、滚轮、键盘翻页、触摸），
-   *   内容增长只改变 scrollHeight、不改变 scrollTop。
-   *   这样就不必依赖某个输入设备，拖动滚动条也能被识别。
-   *   （此前只监听 wheel/touch/key，拖动滚动条时不会被识别为「在查看历史」，
-   *     于是流式输出会把它反复拉回底部。）
    */
   function onStreamScroll() {
     const el = scrollEl.value
     if (!el) return
     const top = el.scrollTop
-    if (top < lastScrollTop - 2) markUserScrolledUp()
+    const inProgrammaticWindow = performance.now() < programmaticUntil
+    if (!inProgrammaticWindow && top < lastScrollTop - 2) {
+      markUserScrolledUp()
+    }
     lastScrollTop = top
 
     const gap = el.scrollHeight - top - el.clientHeight
@@ -75,8 +87,10 @@ export function useChatAutoScroll(scrollEl: Ref<HTMLElement | null>) {
     }
   }
 
-  /** 用户往上滚 → 停止自动跟随 */
+  /** 用户往上滚 → 停止自动跟随并立即退出程序滚动保护 */
   function markUserScrolledUp() {
+    programmaticUntil = 0
+    clearJumpTimer()
     awayFromBottom.value = true
   }
 
@@ -97,8 +111,18 @@ export function useChatAutoScroll(scrollEl: Ref<HTMLElement | null>) {
     if (y - touchStartY > 12) markUserScrolledUp()
   }
 
-  /** 键盘：PageUp / 方向键上 / Home 都是「往上读」的明确意图 */
+  /** 键盘：PageUp / 方向键上 / Home 都是「往上读」的明确意图（忽略输入框内编辑） */
   function onKeyIntent(e: KeyboardEvent) {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      (target.tagName === 'TEXTAREA' ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return
+    }
     if (['PageUp', 'ArrowUp', 'Home'].includes(e.key)) markUserScrolledUp()
   }
 
@@ -108,59 +132,67 @@ export function useChatAutoScroll(scrollEl: Ref<HTMLElement | null>) {
    * @param smooth 是否平滑滚动
    * @param force  是否无视「用户已滚上去」强制拉到底
    *
-   * 默认**只在用户本来就在底部时才自动跟随**。
-   * 原先是无条件跟随：用户往回翻看历史时，新生成的内容会不断把他拽回底部，
-   * 根本读不了上面的内容 —— 这是流式输出场景的经典体验问题。
-   * 用户主动触发的操作（发送、点箭头、切换会话）则用 force 强制到底。
+   * 默认**只在用户本来就在底部时才自动跟随**；
+   * 用户主动触发的操作（发送消息、切换会话）用 force 强制弹到底。
    */
   function scrollToBottom(smooth = false, force = false) {
+    if (force) {
+      clearJumpTimer()
+      awayFromBottom.value = false
+      programmaticUntil = performance.now() + 260
+    } else if (awayFromBottom.value) {
+      return
+    }
+
     nextTick(() => {
       const el = scrollEl.value
       if (!el) return
       if (!force && awayFromBottom.value) return
-      el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+
+      if (smooth) {
+        programmaticUntil = Math.max(programmaticUntil, performance.now() + 420)
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+        awayFromBottom.value = false
+        return
+      }
+
+      snapBottom(el)
       awayFromBottom.value = false
 
       /*
-       * 瞬时滚动后再校正一次。
-       *
-       * 原因：调用这一刻的 scrollHeight 可能还不是最终值——
-       *   · 发送时输入框清空，自适应高度会把它从多行收回单行，
-       *     消息区随之变高（否则会停在离底部约「收缩量」的位置）；
-       *   · content-visibility 让未进入过视口的历史消息按估算高度占位，
-       *     真正渲染后高度会变大，底部随之外移。
-       * 这些布局变化都发生在本次布局之后，等一帧再按新的 scrollHeight 落一次，
-       * 才能停在真正的底部。期间若用户主动上翻（away=false→true）则放弃校正。
+       * 瞬时滚动后跨两帧校正一次：
+       *   · 发送时输入框清空收缩、历史消息操作条隐藏都会在布局后改变高度；
+       *   · content-visibility 让未进入过视口的历史消息在展开后改变 scrollHeight。
+       * 期间若用户主动上翻（awayFromBottom=true）则立刻放弃校正。
        */
-      if (!smooth) {
-        requestAnimationFrame(() => {
-          const e2 = scrollEl.value
-          if (e2 && !awayFromBottom.value) {
-            e2.scrollTo({ top: e2.scrollHeight, behavior: 'auto' })
-          }
-        })
-      }
+      requestAnimationFrame(() => {
+        const e2 = scrollEl.value
+        if (!e2 || awayFromBottom.value) return
+        snapBottom(e2)
+        if (force) {
+          requestAnimationFrame(() => {
+            const e3 = scrollEl.value
+            if (e3 && !awayFromBottom.value) snapBottom(e3)
+          })
+        }
+      })
     })
   }
 
   /** 点箭头：回到底部并恢复自动跟随 */
   function jumpToBottom() {
+    clearJumpTimer()
     awayFromBottom.value = false
+    programmaticUntil = performance.now() + 460
     nextTick(() => {
       const el = scrollEl.value
       if (!el) return
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-      /*
-       * 平滑动画的目标高度在发起时就已确定；动画期间若有新内容渲染
-       * （content-visibility 展开历史、流式追加），真实底部会继续下移，
-       * 动画结束会停在半途。等动画结束后按最新 scrollHeight 补一次瞬时校正。
-       * 若用户已再次上翻（away=true）则放弃。
-       */
       jumpTimer = window.setTimeout(() => {
         jumpTimer = null
         const e2 = scrollEl.value
         if (e2 && !awayFromBottom.value) {
-          e2.scrollTo({ top: e2.scrollHeight, behavior: 'auto' })
+          snapBottom(e2)
         }
       }, 420)
     })
