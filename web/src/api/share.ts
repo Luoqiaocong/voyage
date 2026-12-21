@@ -49,6 +49,7 @@ export interface SharedItinerary {
   plan: ItineraryPlan
   allow_copy: boolean
   allow_edit: boolean
+  is_owner?: boolean
   view_count: number
   owner_name: string | null
   created_at: string

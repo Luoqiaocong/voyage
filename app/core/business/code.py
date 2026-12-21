@@ -100,6 +100,7 @@ class BusinessCode(Enum):
     ITINERARY_SHARE_PASSWORD_WRONG = (60008, "访问密码错误")
     ITINERARY_SHARE_NOT_ALLOWED = (60009, "该分享未开放此操作")
     ITINERARY_EXTRACT_BUSY = (60010, "该会话正在提取行程，请稍候")
+    ITINERARY_SHARE_COPY_SELF = (60011, "这是你自己的行程，无需重复复制")
 
     @property
     def code(self) -> int:

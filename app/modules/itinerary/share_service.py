@@ -223,12 +223,12 @@ class ShareService(TransactionMixin):
         }
 
     async def open_shared(
-        self, *, token: str, password: str | None
+        self, *, token: str, password: str | None, viewer_id: int | None = None
     ) -> tuple[dict[str, Any], Any]:
-        """校验令牌与密码后返回行程内容，并累加访问计数。
+        """校验令牌与密码后返回行程内容，并按需累加访问计数。
 
-        Returns:
-            (行程字段字典, 分享者昵称)
+        分享者本人预览自己的链接时不自增 view_count，同时返回 is_owner=True，
+        供前端隐藏「复制到我的行程」并引导回原行程详情。
         """
         share = await self._resolve_share(token)
         await self._verify_password(share, password)
@@ -239,15 +239,22 @@ class ShareService(TransactionMixin):
             raise ItineraryException(BusinessCode.ITINERARY_SHARE_NOT_FOUND)
 
         owner = await self.share_repo.get_owner(share.owner_id)
+        is_owner = viewer_id is not None and (
+            viewer_id == share.owner_id or viewer_id == itinerary.user_id
+        )
 
-        async with self.transaction_scope():
-            view_count = await self.share_repo.bump_view_count(share)
+        if is_owner:
+            view_count = share.view_count or 0
+        else:
+            async with self.transaction_scope():
+                view_count = await self.share_repo.bump_view_count(share)
 
         payload = {
             "itinerary_id": itinerary.id,
             "plan": itinerary.plan,
             "allow_copy": share.allow_copy,
             "allow_edit": share.allow_edit,
+            "is_owner": is_owner,
             "view_count": view_count,
             "owner_name": owner.username if owner else None,
             "created_at": itinerary.created_at,
@@ -262,15 +269,20 @@ class ShareService(TransactionMixin):
 
         复制的是行程内容快照：之后两边独立演进，互不影响。
         这正是「可复制」与「可编辑」的区别——前者产生副本，后者改原件。
+        行程所有者本人不可通过自己的分享链接重复复制。
         """
         share = await self._resolve_share(token)
         await self._verify_password(share, password)
+        if user_id == share.owner_id:
+            raise ItineraryException(BusinessCode.ITINERARY_SHARE_COPY_SELF)
         if not share.allow_copy:
             raise ItineraryException(BusinessCode.ITINERARY_SHARE_NOT_ALLOWED)
 
         source = await self.itinerary_repo.get(share.itinerary_id)
         if source is None:
             raise ItineraryException(BusinessCode.ITINERARY_SHARE_NOT_FOUND)
+        if user_id == source.user_id:
+            raise ItineraryException(BusinessCode.ITINERARY_SHARE_COPY_SELF)
 
         async with self.transaction_scope():
             return await self.itinerary_repo.insert(

@@ -81,6 +81,7 @@ class SharedItineraryResponse(BaseModel):
     plan: Annotated[dict, Field(description="行程计划")]
     allow_copy: Annotated[bool, Field(description="是否允许复制")]
     allow_edit: Annotated[bool, Field(description="是否允许编辑")]
+    is_owner: Annotated[bool, Field(description="当前访问者是否为行程所有者本人")] = False
     view_count: Annotated[int, Field(description="本次访问后的累计访问次数")]
     owner_name: Annotated[str | None, Field(description="分享者昵称")] = None
     created_at: Annotated[datetime, Field(description="行程创建时间（UTC）")]

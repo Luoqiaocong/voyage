@@ -42,6 +42,7 @@ const copying = ref(false)
 const errorText = ref('')
 
 const plan = computed(() => data.value?.plan ?? null)
+const isOwner = computed(() => Boolean(data.value?.is_owner))
 const shareTransport = computed(() => parseTransport(plan.value?.transport))
 
 const kindLabel: Record<string, string> = {
@@ -178,7 +179,8 @@ onMounted(bootstrap)
         <header class="share__head">
           <div>
             <p class="share__eyebrow">
-              来自 {{ data.owner_name || '一位旅行者' }} 的分享
+              <template v-if="isOwner">这是你分享的行程</template>
+              <template v-else>来自 {{ data.owner_name || '一位旅行者' }} 的分享</template>
               <span class="share__views">· 已被查看 {{ data.view_count }} 次</span>
             </p>
             <h1 class="share__title">{{ plan.destination }} · {{ plan.days }} 天行程</h1>
@@ -188,16 +190,24 @@ onMounted(bootstrap)
             </ul>
           </div>
           <div class="share__actions">
-            <button
-              v-if="data.allow_copy"
-              class="btn btn-primary btn--sm"
-              :disabled="copying"
-              @click="copyToMine"
-            >
-              {{ copying ? '复制中…' : user.isLoggedIn ? '复制到我的行程' : '登录后复制' }}
-            </button>
-            <span v-if="!data.allow_copy" class="share__badge">分享者未开放复制</span>
-            <span v-if="data.allow_edit" class="share__badge share__badge--edit">可编辑</span>
+            <template v-if="isOwner">
+              <RouterLink :to="`/itineraries/${data.itinerary_id}`" class="btn btn-primary btn--sm">
+                打开我的原行程
+              </RouterLink>
+              <span class="share__badge">我的分享</span>
+            </template>
+            <template v-else>
+              <button
+                v-if="data.allow_copy"
+                class="btn btn-primary btn--sm"
+                :disabled="copying"
+                @click="copyToMine"
+              >
+                {{ copying ? '复制中…' : user.isLoggedIn ? '复制到我的行程' : '登录后复制' }}
+              </button>
+              <span v-if="!data.allow_copy" class="share__badge">分享者未开放复制</span>
+              <span v-if="data.allow_edit" class="share__badge share__badge--edit">可编辑</span>
+            </template>
           </div>
         </header>
 

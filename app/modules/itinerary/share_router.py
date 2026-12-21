@@ -180,9 +180,17 @@ class SharePublicRouter:
         pwd: Annotated[
             str | None, Query(description="访问密码（查询参数形式，便于浏览器直接打开）")
         ] = None,
+        authorization: Annotated[str | None, Header()] = None,
     ):
+        # 尽力解析当前访问者身份：用于识别分享者本人（不自增浏览量、前端改显示「打开原行程」）
+        viewer_id: int | None = None
+        if authorization and authorization.lower().startswith("bearer "):
+            viewer_id = await _optional_user_id(authorization.split(" ", 1)[1])
+
         # 同时支持请求头与查询参数：前者适合前端调用，后者便于用户在浏览器里带密码访问
-        payload, _share = await self.service.open_shared(token=token, password=password or pwd)
+        payload, _share = await self.service.open_shared(
+            token=token, password=password or pwd, viewer_id=viewer_id
+        )
         return SharedItineraryResponse(**payload)
 
     @public_router.post(
