@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.user.constants import ROLE_USER
 from app.shared.db import get_db
 from app.shared.db.config import IS_SQLITE
-from app.shared.db.models import User
+from app.shared.db.models import User, UserIdentity
 
 
 class UserRepo:
@@ -40,12 +40,22 @@ class UserRepo:
             stmt = select(User).where(User.id == user_id)
             return await self._get_user_base(stmt)
 
-        # 通过 email 查询
+        # 通过 email 查询（大小写不敏感）
         if email:
-            stmt = select(User).where(User.email == email)
+            stmt = select(User).where(func.lower(User.email) == email.strip().lower())
             return await self._get_user_base(stmt)
 
         return None
+
+    async def get_identity_providers(self, user_id: int) -> list[str]:
+        """查询该用户已绑定的第三方平台标识列表（如 ['linuxdo', 'github']）。"""
+        stmt = (
+            select(UserIdentity.provider)
+            .where(UserIdentity.user_id == user_id)
+            .order_by(UserIdentity.id.asc())
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
 
     # ============ 创建方法 ============
     async def create(

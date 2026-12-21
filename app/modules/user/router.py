@@ -22,6 +22,7 @@ from .dependencies import get_current_user
 from .schemas import (
     LoginUserRequest,
     RegisterUserRequest,
+    UserBindEmailRequest,
     UserChangePasswordRequest,
     UserDeleteAccountRequest,
     UserInfo,
@@ -69,7 +70,7 @@ class UserRouter:
         self,
         current_user: Annotated[User, Depends(get_current_user)],
     ):
-        return UserInfo.model_validate(current_user)
+        return await self.service.build_user_info(current_user)
 
     @router.patch("/info", summary="用户信息修改", status_code=status.HTTP_200_OK)
     async def change_info(
@@ -77,16 +78,23 @@ class UserRouter:
         update_req: UserProfileUpdate,
         current_user: Annotated[User, Depends(get_current_user)],
     ):
-        updated_user_info = UserInfo.model_validate(
-            await self.service.to_change_profile(
-                current_user.id,
-                update_req.model_dump(exclude_unset=True, exclude_none=True),
-            ),
+        updated_user = await self.service.to_change_profile(
+            current_user.id,
+            update_req.model_dump(exclude_unset=True, exclude_none=True),
         )
         return success_response(
             business_code=BusinessCode.UPDATED,
-            data=updated_user_info,
+            data=await self.service.build_user_info(updated_user),
         )
+
+    @router.post("/bind-email", summary="三方账号补绑真实邮箱", status_code=status.HTTP_200_OK)
+    async def bind_email(
+        self,
+        req: UserBindEmailRequest,
+        current_user: Annotated[User, Depends(get_current_user)],
+    ):
+        updated_user = await self.service.to_bind_email(current_user, req.email, req.code)
+        return await self.service.build_user_info(updated_user)
 
     @router.put("/pwd", summary="用户密码修改", status_code=status.HTTP_204_NO_CONTENT)
     async def change_password(
@@ -119,9 +127,9 @@ class UserRouter:
         req: UserDeleteAccountRequest,
         current_user: Annotated[User, Depends(get_current_user)],
     ):
-        """注销账号（不可逆），需邮箱验证码二次确认。
-
-        验证码由 `/auth/code` 发到当前登录用户的邮箱 —— 前端不必填邮箱，
-        邮箱从鉴权态取，避免传入任意邮箱造成越权发码。
-        """
-        await self.service.to_delete_user(current_user, req.code)
+        """注销账号（不可逆）：真实邮箱账号验 6 位验证码，纯三方未绑邮箱账号验确认词。"""
+        await self.service.to_delete_user(
+            current_user,
+            code=req.code,
+            confirm_text=req.confirm_text,
+        )

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { formatAccountEmail } from '@/api/user'
 import { useUserStore } from '@/stores/user'
 import { canAccessAdmin, roleLabel } from '@/utils/role'
 import { useLogout } from '@/composables/useLogout'
@@ -89,9 +90,11 @@ const showAvatarImg = computed(() => Boolean(avatarUrl.value) && !avatarBroken.v
 
 /** 无头像时用昵称/邮箱首字母兜底，避免菜单入口是个空白圆 */
 const initial = computed(() => {
-  const name = user.userInfo?.username || user.userInfo?.email || '?'
+  const fallbackEmail = user.userInfo?.has_real_email !== false ? user.userInfo?.email : ''
+  const name = user.userInfo?.username || fallbackEmail || '?'
   return name.slice(0, 1).toUpperCase()
 })
+const accountSubtitle = computed(() => formatAccountEmail(user.userInfo))
 
 /**
  * 角色标识：只在管理员时显示。
@@ -242,8 +245,8 @@ onUnmounted(() => {
                     <p class="usermenu__name">
                       {{ user.userInfo?.username || '未设置昵称' }}
                     </p>
-                    <p class="usermenu__email" :title="user.userInfo?.email">
-                      {{ user.userInfo?.email }}
+                    <p class="usermenu__email" :title="accountSubtitle">
+                      {{ accountSubtitle }}
                     </p>
                   </div>
                   <span v-if="roleBadge" class="usermenu__role">{{ roleBadge }}</span>
@@ -372,8 +375,8 @@ onUnmounted(() => {
                 </span>
                 <div class="usermenu__head-text">
                   <p class="usermenu__name">{{ user.userInfo?.username || '未设置昵称' }}</p>
-                  <p class="usermenu__email" :title="user.userInfo?.email">
-                    {{ user.userInfo?.email }}
+                  <p class="usermenu__email" :title="accountSubtitle">
+                    {{ accountSubtitle }}
                   </p>
                 </div>
                 <span v-if="roleBadge" class="usermenu__role">{{ roleBadge }}</span>

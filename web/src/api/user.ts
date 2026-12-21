@@ -11,9 +11,31 @@ export interface UserInfo {
   email: string
   username: string | null
   avatar: string | null
+  /** 是否已绑定可正常收信的真实邮箱（三方隐私中继/占位邮箱为 false） */
+  has_real_email?: boolean
+  /** 已绑定的第三方平台标识列表（如 ['linuxdo', 'github']） */
+  oauth_providers?: OAuthProvider[]
   /** 角色：前端据此决定是否展示管理台入口 */
   role: 'user' | 'admin'
   is_active: boolean
+}
+
+const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
+  linuxdo: 'LINUX DO',
+  github: 'GitHub',
+  google: 'Google'
+}
+
+/** 面向界面展示的邮箱/登录来源文案：遇到虚拟中继邮箱时隐藏乱码，展示清晰来源。 */
+export function formatAccountEmail(info: UserInfo | null | undefined): string {
+  if (!info) return '—'
+  if (info.has_real_email === false) {
+    const names = (info.oauth_providers ?? [])
+      .map((p) => PROVIDER_DISPLAY_NAMES[p] ?? p)
+      .filter(Boolean)
+    return names.length ? `${names.join(' / ')} 账号 · 未绑定邮箱` : '第三方账号 · 未绑定邮箱'
+  }
+  return info.email || '—'
 }
 
 export interface AvatarLibrary {
@@ -69,8 +91,15 @@ export async function logout(refresh_token: string): Promise<void> {
  * 这里**只传 code**，不传邮箱 —— 邮箱由后端从鉴权态取，
  * 前端传邮箱会变成「给任意邮箱发码」的越权口子。
  */
-export async function deleteAccount(code: string): Promise<void> {
-  await http.delete('/users/', { data: { code } })
+export async function deleteAccount(
+  payload: string | { code?: string; confirm_text?: string }
+): Promise<void> {
+  const data = typeof payload === 'string' ? { code: payload } : payload
+  await http.delete('/users/', { data })
+}
+
+export async function bindEmail(email: string, code: string): Promise<UserInfo> {
+  return http.post('/users/bind-email', { email, code })
 }
 
 export async function getAvatars(): Promise<AvatarLibrary> {

@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import RedirectResponse
 
 from app.config import config
-from app.modules.user.auth import get_hashed_id, hash_password_async
+from app.modules.user.auth import get_hashed_id, hash_password_async, is_real_email
 from app.shared.db import get_db
 from app.shared.db.models import User, UserIdentity
 from app.shared.redis import redis_client
@@ -383,7 +383,7 @@ async def get_or_create_user(db: AsyncSession, profile: OAuthProfile) -> User:
             await db.execute(select(User).where(func.lower(User.email) == valid_email))
         ).scalar_one_or_none()
 
-    if existing_by_email and profile.email_verified:
+    if existing_by_email and profile.email_verified and is_real_email(valid_email):
         db.add(
             UserIdentity(
                 user_id=existing_by_email.id,

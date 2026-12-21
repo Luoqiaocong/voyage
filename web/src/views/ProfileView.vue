@@ -7,7 +7,15 @@ import BackToTop from '@/components/BackToTop.vue'
 import MemoryPanel from '@/components/MemoryPanel.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { AVATAR_BASE_URL } from '@/constants'
-import { changePassword, deleteAccount, getAvatars, sendCode, updateProfile } from '@/api/user'
+import {
+  bindEmail,
+  changePassword,
+  deleteAccount,
+  formatAccountEmail,
+  getAvatars,
+  sendCode,
+  updateProfile
+} from '@/api/user'
 import { countItineraries } from '@/api/itinerary'
 import { listConversations } from '@/api/conversation'
 import { listMemories } from '@/api/memory'
@@ -35,11 +43,20 @@ const loadingAvatars = ref(true)
 /* ---------------- 注销账号弹窗 ---------------- */
 const delOpen = ref(false)
 const delCode = ref('')
+const delConfirmText = ref('')
 const deleting = ref(false)
 const delSending = ref(false)
 const delError = ref('')
 const delCountdown = ref(0)
 let delTimer: number | null = null
+
+/* ---------------- 补绑真实邮箱 ---------------- */
+const bindForm = reactive({ email: '', code: '' })
+const bindSending = ref(false)
+const bindingEmail = ref(false)
+const bindError = ref('')
+const bindCountdown = ref(0)
+let bindTimer: number | null = null
 
 const pwdForm = reactive({ current: '', next: '', confirm: '' })
 const savingPwd = ref(false)
@@ -95,8 +112,13 @@ const brokenPickerAvatars = ref<Set<string>>(new Set())
 function onPickerAvatarError(a: string) {
   brokenPickerAvatars.value = new Set(brokenPickerAvatars.value).add(a)
 }
+const hasRealEmail = computed(() => user.userInfo?.has_real_email !== false)
+const accountEmailLabel = computed(() => formatAccountEmail(user.userInfo))
 const displayName = computed(
-  () => user.userInfo?.username || user.userInfo?.email?.split('@')[0] || '旅行者'
+  () =>
+    user.userInfo?.username ||
+    (hasRealEmail.value ? user.userInfo?.email?.split('@')[0] : '') ||
+    '旅行者'
 )
 const initial = computed(() => displayName.value.slice(0, 1).toUpperCase())
 const isAdmin = computed(() => canAccessAdmin(user.userInfo?.role))
@@ -215,8 +237,74 @@ async function handleLogout() {
 
 function handleDeleteAccount() {
   delCode.value = ''
+  delConfirmText.value = ''
   delError.value = ''
   delOpen.value = true
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function startBindCountdown() {
+  bindCountdown.value = 60
+  stopBindTimer()
+  bindTimer = window.setInterval(() => {
+    bindCountdown.value -= 1
+    if (bindCountdown.value <= 0) stopBindTimer()
+  }, 1000)
+}
+
+function stopBindTimer() {
+  if (bindTimer !== null) {
+    window.clearInterval(bindTimer)
+    bindTimer = null
+  }
+}
+
+const bindSendText = computed(() =>
+  bindCountdown.value > 0 ? `${bindCountdown.value}s 后重发` : '发送验证码'
+)
+const canSubmitBind = computed(
+  () =>
+    !bindingEmail.value &&
+    EMAIL_RE.test(bindForm.email.trim()) &&
+    bindForm.code.trim().length === 6
+)
+
+async function handleSendBindCode() {
+  const target = bindForm.email.trim().toLowerCase()
+  if (!EMAIL_RE.test(target)) {
+    bindError.value = '请输入正确的邮箱地址'
+    return
+  }
+  bindSending.value = true
+  bindError.value = ''
+  try {
+    await sendCode(target)
+    startBindCountdown()
+    ui.toast(`验证码已发送至 ${target}`, 'success')
+  } catch (e: any) {
+    bindError.value = e?.message ?? '验证码发送失败，请稍后重试'
+  } finally {
+    bindSending.value = false
+  }
+}
+
+async function handleBindEmail() {
+  if (!canSubmitBind.value) return
+  bindingEmail.value = true
+  bindError.value = ''
+  try {
+    const updated = await bindEmail(bindForm.email.trim().toLowerCase(), bindForm.code.trim())
+    user.$patch({ userInfo: updated })
+    bindForm.email = ''
+    bindForm.code = ''
+    stopBindTimer()
+    ui.toast('真实邮箱已绑定', 'success')
+  } catch (e: any) {
+    bindError.value = e?.message ?? '绑定失败，请稍后重试'
+  } finally {
+    bindingEmail.value = false
+  }
 }
 
 async function handleSendDeleteCode() {
@@ -257,9 +345,12 @@ function stopDeleteTimer() {
 const delSendText = computed(() =>
   delCountdown.value > 0 ? `${delCountdown.value} 秒后重发` : '发送验证码'
 )
-const canConfirmDelete = computed(
-  () => delCode.value.trim().length === 6 && !deleting.value
-)
+const canConfirmDelete = computed(() => {
+  if (deleting.value) return false
+  return hasRealEmail.value
+    ? delCode.value.trim().length === 6
+    : delConfirmText.value.trim() === '确认注销'
+})
 
 function closeDeleteModal() {
   if (deleting.value) return
@@ -272,7 +363,11 @@ async function confirmDeleteAccount() {
   deleting.value = true
   delError.value = ''
   try {
-    await deleteAccount(delCode.value.trim())
+    await deleteAccount(
+      hasRealEmail.value
+        ? { code: delCode.value.trim() }
+        : { confirm_text: delConfirmText.value.trim() }
+    )
     stopDeleteTimer()
     delOpen.value = false
     user.clearAuth()
@@ -288,6 +383,7 @@ async function confirmDeleteAccount() {
 onUnmounted(() => {
   document.removeEventListener('keydown', onDocKeydown)
   stopDeleteTimer()
+  stopBindTimer()
 })
 </script>
 
@@ -324,7 +420,7 @@ onUnmounted(() => {
                 {{ displayName }}
                 <span v-if="isAdmin" class="pf-role">{{ adminRoleLabel }}</span>
               </h1>
-              <p class="pf-email">{{ user.userInfo?.email ?? '—' }}</p>
+              <p class="pf-email">{{ accountEmailLabel }}</p>
               <div class="pf-id-actions">
                 <RouterLink to="/itineraries" class="pf-banner-link">
                   <TravelIcon name="map" :size="14" />
@@ -434,10 +530,65 @@ onUnmounted(() => {
               <p class="pf-counter tabular-nums">{{ username.length }} / 10</p>
             </div>
 
-            <div class="field">
+            <div v-if="hasRealEmail" class="field">
               <label for="pf-email">登录邮箱</label>
               <input id="pf-email" class="input" :value="user.userInfo?.email ?? ''" disabled />
               <p class="pf-tip">邮箱为账号唯一登录标识，暂不支持在线更改</p>
+            </div>
+
+            <div v-else class="pf-bind-box">
+              <div class="pf-bind-box__head">
+                <strong>绑定真实邮箱</strong>
+                <span>{{ accountEmailLabel }}</span>
+              </div>
+              <p class="pf-tip">
+                绑定常用邮箱后，可接收安全通知、开启密码登录与邮箱验证码校验。
+              </p>
+              <div class="pf-bind-grid">
+                <input
+                  id="bind-email"
+                  v-model="bindForm.email"
+                  class="input"
+                  type="email"
+                  autocomplete="email"
+                  placeholder="输入你的真实邮箱"
+                  aria-label="要绑定的真实邮箱"
+                  :disabled="bindingEmail"
+                />
+                <div class="pf-bind-code">
+                  <input
+                    id="bind-code"
+                    v-model="bindForm.code"
+                    class="input"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="6"
+                    placeholder="6 位验证码"
+                    aria-label="绑定邮箱验证码"
+                    :disabled="bindingEmail"
+                    @keyup.enter="handleBindEmail"
+                  />
+                  <button
+                    class="btn btn-ghost btn--sm"
+                    type="button"
+                    :disabled="bindCountdown > 0 || bindSending || bindingEmail"
+                    @click="handleSendBindCode"
+                  >
+                    {{ bindSending ? '发送中…' : bindSendText }}
+                  </button>
+                </div>
+              </div>
+              <p v-if="bindError" class="pf-error" role="alert">{{ bindError }}</p>
+              <div class="pf-bind-actions">
+                <button
+                  class="btn btn-primary btn--sm"
+                  type="button"
+                  :disabled="!canSubmitBind"
+                  @click="handleBindEmail"
+                >
+                  {{ bindingEmail ? '绑定中…' : '确认绑定邮箱' }}
+                </button>
+              </div>
             </div>
 
             <div class="pf-actions">
@@ -471,7 +622,7 @@ onUnmounted(() => {
               </div>
             </header>
 
-            <div class="pf-form">
+            <div v-if="hasRealEmail" class="pf-form">
               <div class="field">
                 <label for="pwd-current">当前密码</label>
                 <input
@@ -542,6 +693,16 @@ onUnmounted(() => {
                 </button>
               </div>
             </div>
+
+            <div v-else class="pf-oauth-pwd-tip">
+              <p>
+                你当前通过第三方账号登录，尚未绑定真实邮箱，因此无需本地密码。
+                若希望同时使用邮箱密码登录，请先在「基本资料」中绑定真实邮箱，之后即可通过「忘记密码」设置本地密码。
+              </p>
+              <button class="btn btn-ghost btn--sm" type="button" @click="activeTab = 'profile'">
+                前往绑定真实邮箱
+              </button>
+            </div>
           </div>
 
           <div class="card pf-panel">
@@ -604,32 +765,51 @@ onUnmounted(() => {
           <p class="del-warn">
             注销将<strong>永久删除</strong>全部会话、行程与偏好记忆，无法恢复。
           </p>
-          <p class="del-hint">
-            请输入发送到 <strong>{{ user.userInfo?.email ?? '你的邮箱' }}</strong> 的 6 位验证码以确认操作。
-          </p>
+          <template v-if="hasRealEmail">
+            <p class="del-hint">
+              请输入发送到 <strong>{{ user.userInfo?.email ?? '你的邮箱' }}</strong> 的 6 位验证码以确认操作。
+            </p>
 
-          <div class="del-field">
-            <input
-              v-model="delCode"
-              class="input del-input"
-              type="text"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              maxlength="6"
-              placeholder="6 位验证码"
-              aria-label="注销账号确认验证码"
-              :disabled="deleting"
-              @keyup.enter="confirmDeleteAccount"
-            />
-            <button
-              class="btn btn-ghost btn--sm"
-              type="button"
-              :disabled="delCountdown > 0 || delSending || deleting"
-              @click="handleSendDeleteCode"
-            >
-              {{ delSending ? '发送中…' : delSendText }}
-            </button>
-          </div>
+            <div class="del-field">
+              <input
+                v-model="delCode"
+                class="input del-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                placeholder="6 位验证码"
+                aria-label="注销账号确认验证码"
+                :disabled="deleting"
+                @keyup.enter="confirmDeleteAccount"
+              />
+              <button
+                class="btn btn-ghost btn--sm"
+                type="button"
+                :disabled="delCountdown > 0 || delSending || deleting"
+                @click="handleSendDeleteCode"
+              >
+                {{ delSending ? '发送中…' : delSendText }}
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <p class="del-hint">
+              当前账号为第三方登录且未绑定真实邮箱，请输入 <strong>确认注销</strong> 以确认永久删除。
+            </p>
+            <div class="del-field">
+              <input
+                v-model="delConfirmText"
+                class="input del-input"
+                type="text"
+                placeholder="请输入：确认注销"
+                aria-label="输入确认注销以确认删除账号"
+                :disabled="deleting"
+                @keyup.enter="confirmDeleteAccount"
+              />
+            </div>
+          </template>
 
           <p v-if="delError" class="del-error" role="alert">{{ delError }}</p>
 
@@ -1168,6 +1348,63 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   border: 2px solid var(--panel);
+}
+
+/* 补绑真实邮箱 & 三方账号密码提示 */
+.pf-bind-box {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pf-bind-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pf-bind-box__head strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+.pf-bind-box__head span {
+  font-size: 0.78rem;
+  color: var(--text3);
+}
+.pf-bind-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pf-bind-code {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.pf-bind-code .input {
+  flex: 1;
+  min-width: 0;
+}
+.pf-bind-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.pf-oauth-pwd-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--panel2);
+  border: 1px solid var(--hairline);
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--text2);
 }
 
 @media (max-width: 860px) {

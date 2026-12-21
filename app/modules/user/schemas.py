@@ -108,32 +108,46 @@ class UserResetPasswordRequest(BaseModel):
 
 
 class UserDeleteAccountRequest(BaseModel):
-    """注销账号：用邮箱验证码二次确认。
+    """注销账号二次确认。
 
-    为什么用验证码而不是密码：
-      · 注销不可逆，必须有一道「证明你是本人」的关口；
-      · 但让用户在这里再输一次密码，等于在一张弹窗里收集密码 ——
-        视觉上更像钓鱼表单，且与「修改密码」的语义混淆；
-      · 验证码发到账号绑定的邮箱（由后端从当前登录用户取，前端不必填），
-        既证明了对邮箱的控制权，又不必在注销路径上传输密码。
-
-    只收 code 一个字段：邮箱从鉴权态推导，避免前端传任意邮箱导致
-    「给别人的邮箱发码」这类越权可能。
+    - 已绑定真实邮箱的账号：必须传 6 位邮箱验证码（code）；
+    - 纯三方登录且未绑定真实邮箱的账号（隐私中继/占位邮箱无法收信）：
+      传 confirm_text="确认注销" 完成二次确认。
     """
 
-    code: Annotated[str, Field(description="邮箱验证码（6 位）", min_length=6, max_length=6)]
+    code: Annotated[str, Field(description="邮箱验证码（真实邮箱账号必填）")] = ""
+    confirm_text: Annotated[str, Field(description="纯三方未绑邮箱账号注销确认词")] = ""
 
-    @field_validator("code", mode="before")
-    def strip_code(cls, value: str) -> str:
-        return value.strip() if isinstance(value, str) else value
+    @field_validator("code", "confirm_text", mode="before")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else ""
 
     model_config = {
-        "json_schema_extra": {"examples": [{"code": "123456"}]}
+        "json_schema_extra": {"examples": [{"code": "123456"}, {"confirm_text": "确认注销"}]}
     }
 
 
+class UserBindEmailRequest(BaseModel):
+    """纯三方未绑真实邮箱账号补绑真实邮箱（需验证码确认邮箱归属）。"""
 
-class UserInfo(UserIdentity, UserProfileBase):
+    email: Annotated[EmailStr, Field(description="要绑定的真实邮箱")]
+    code: Annotated[str, Field(description="邮箱验证码（6 位）", min_length=6, max_length=6)]
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def strip_code(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
+
+
+class UserInfo(UserProfileBase):
+    id: Annotated[int, Field(description="用户ID")]
+    # 响应模型对 email 保持宽松 str，避免 .invalid 占位邮箱在读取时触发 EmailStr 校验报错
+    email: Annotated[str, Field(description="邮箱地址")]
+    has_real_email: Annotated[bool, Field(description="是否已绑定可收信的真实邮箱")] = True
+    oauth_providers: Annotated[list[str], Field(description="已绑定的第三方平台列表")] = Field(
+        default_factory=list
+    )
     # 只读回显：前端据此决定是否展示管理端入口。
     # 注意这里只「读」——写入路径被 SELF_EDITABLE_FIELDS 白名单挡住，
     # 用户无法通过 PATCH /users/info 修改这两个字段。

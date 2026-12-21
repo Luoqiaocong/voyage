@@ -160,3 +160,27 @@ def test_relay_url_rewrite_respects_whitelist():
     finally:
         config.OAUTH_RELAY_URL = orig_url
         config.OAUTH_RELAY_SECRET = orig_secret
+
+
+def test_virtual_email_detection_and_user_info_schema():
+    from app.modules.user.auth import is_real_email
+    from app.modules.user.schemas import UserInfo
+
+    assert not is_real_email("linuxdo_12345@linuxdo.invalid")
+    assert not is_real_email("1tv1lw215s103905@privaterelay.linux.do")
+    assert not is_real_email("12345+octocat@users.noreply.github.com")
+    assert is_real_email("traveler@gmail.com")
+    assert is_real_email("yue@hiseven.cn")
+
+    # 响应模型读取 .invalid 占位邮箱不应触发 EmailStr ValidationError
+    info = UserInfo(
+        id=42,
+        email="linuxdo_12345@linuxdo.invalid",
+        username="voyager",
+        has_real_email=False,
+        oauth_providers=["linuxdo"],
+    )
+    dumped = info.model_dump()
+    assert dumped["email"] == "linuxdo_12345@linuxdo.invalid"
+    assert dumped["has_real_email"] is False
+    assert dumped["oauth_providers"] == ["linuxdo"]

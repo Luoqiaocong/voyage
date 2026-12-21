@@ -32,12 +32,14 @@ from app.shared.utils import TransactionMixin, log
 from .auth import (
     get_hashed_id,
     hash_password_async,
+    is_real_email,
     validate_password_strength,
     verify_password_async,
     verify_password_uniform_async,
 )
 from .constants import ROLE_SUPER_ADMIN, ROLE_USER, SELF_EDITABLE_FIELDS
 from .repo import UserRepo
+from .schemas import UserInfo
 
 
 class UserService(TransactionMixin):
@@ -263,19 +265,61 @@ class UserService(TransactionMixin):
         await revoke_refresh_token(token)
         
         
-    async def to_delete_user(self, user: User, code: str) -> None:
-        """用户注销（硬删除），需邮箱验证码二次确认。
+    async def build_user_info(self, user: User) -> UserInfo:
+        """组装当前用户详情（含真实邮箱判定与已绑定的第三方平台列表）。"""
+        providers = await self.repo.get_identity_providers(user.id)
+        return UserInfo(
+            id=user.id,
+            email=user.email,
+            username=user.username,
+            avatar=user.avatar,
+            role=user.role,
+            is_active=user.is_active,
+            has_real_email=is_real_email(user.email),
+            oauth_providers=providers,
+        )
 
-        校验放在删除之前：码不对就直接返回，不做任何破坏性操作。
-        用一次性消费语义（consume_code）—— 同一个码即便被重放，第二次必然失败。
+    async def to_bind_email(self, user: User, email: str, code: str) -> User:
+        """为纯三方未绑定真实邮箱的账号补绑真实邮箱。"""
+        if is_real_email(user.email):
+            raise UserException(code=BusinessCode.PARAM_ERROR, msg="当前账号已绑定真实邮箱")
 
-        顺序：先清该用户会话的 langgraph checkpoint（外部存储），
-        再在同一事务内删除会话行与用户行（显式删除，不依赖 ORM 级联，保证原子）。
-        """
-        # 一律用**当前登录用户**的邮箱验码，不接受前端传入的邮箱：
-        # 否则就成了「给任意邮箱发码 + 拿该邮箱的码注销自己」的越权口子。
-        if not await consume_code(user.email, code):
+        raw_email = str(email).strip()
+        target_email = raw_email.lower()
+        if not is_real_email(target_email):
+            raise UserException(code=BusinessCode.PARAM_ERROR, msg="请填写可正常收信的真实邮箱")
+
+        existing = await self.repo.get_user_dynamic(email=target_email)
+        if existing and existing.id != user.id:
+            raise UserException(code=BusinessCode.USER_EXIST, msg="该邮箱已被其他账号使用")
+
+        ok = await consume_code(raw_email, code)
+        if not ok and target_email != raw_email:
+            ok = await consume_code(target_email, code)
+        if not ok:
             raise UserException(code=BusinessCode.CODE_VERIFY_FAILED)
+
+        try:
+            async with self.transaction_scope():
+                return await self.repo.update(user, {"email": target_email})
+        except IntegrityError:
+            raise UserException(code=BusinessCode.USER_EXIST, msg="该邮箱已被其他账号使用") from None
+
+    async def to_delete_user(self, user: User, code: str = "", confirm_text: str = "") -> None:
+        """用户注销（硬删除）。
+
+        - 已绑定真实邮箱：校验 6 位邮箱验证码（一次性消费），防越权发码；
+        - 纯三方未绑真实邮箱（隐私中继/占位邮箱收不到邮件）：校验 confirm_text == '确认注销'。
+        """
+        if is_real_email(user.email):
+            if len(code) != 6 or not await consume_code(user.email, code):
+                raise UserException(code=BusinessCode.CODE_VERIFY_FAILED)
+        else:
+            if confirm_text.strip() != "确认注销":
+                raise UserException(
+                    code=BusinessCode.PARAM_ERROR,
+                    msg="请输入「确认注销」以确认删除账号",
+                )
 
         # 1. 先清 checkpoint（外部存储无法参与事务；失败残留由孤儿清理函数兜底）
         await self.conv_service.delete_checkpoints_for_user(user.id)

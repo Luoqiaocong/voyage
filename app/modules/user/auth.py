@@ -103,6 +103,22 @@ def validate_password_strength(password: str) -> None:
 hashids = Hashids(salt=config.HASH_SALT, min_length=12)
 
 
+VIRTUAL_EMAIL_SUFFIXES = (
+    ".invalid",
+    "@privaterelay.linux.do",
+    "@users.noreply.github.com",
+    "@privaterelay.appleid.com",
+)
+
+
+def is_real_email(email: str | None) -> bool:
+    """判断邮箱是否为可正常收信的真实邮箱（排除三方隐私中继与占位邮箱）。"""
+    if not email or "@" not in email:
+        return False
+    lowered = email.strip().lower()
+    return not any(lowered.endswith(suffix) for suffix in VIRTUAL_EMAIL_SUFFIXES)
+
+
 def get_hashed_id(real_id: int) -> str:
     """将真实ID转换为哈希ID"""
     return hashids.encode(real_id)
