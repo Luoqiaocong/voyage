@@ -117,4 +117,4 @@ ENTRYPOINT ["/usr/bin/tini", "--"]
 # 异步模式不接受 ProactorEventLoop——Windows 上必须用 run.py 显式指定
 # SelectorEventLoop。但**本镜像是 Linux，默认就是 SelectorEventLoop**，
 # 故此处直接 uvicorn 即可，无需 run.py。（run.py 仍打进镜像以便一致启动。）
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*' --timeout-graceful-shutdown 60"]

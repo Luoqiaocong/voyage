@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 
 from langchain.messages import HumanMessage
@@ -19,26 +20,41 @@ from app.shared.utils import log
 SUBAGENT_RECURSION_LIMITS = {
     "ticket": 12,
     "weather": 8,
-    "travel": 40,
+    "travel": 16,
+}
+
+#: 子 Agent 单次调用的墙钟超时上限（秒）。
+#: 步数上限防无限循环，超时上限防慢速外部 MCP 节点长期阻塞主 Agent 黑盒等待。
+SUBAGENT_TIMEOUT_SECONDS = {
+    "ticket": 25.0,
+    "weather": 25.0,
+    "travel": 45.0,
 }
 
 
 async def _invoke_subagent(agent, prompt: str, *, kind: str, fallback: str) -> str:
-    """调用子 Agent，并用步数上限兜底。
+    """调用子 Agent，并用步数上限 + 总超时双重兜底。
 
-    超过上限时 langgraph 抛 GraphRecursionError —— 这里**就地转成友好文案**，
-    而不是继续上抛：上抛会被主 Agent 的 ToolRetryMiddleware 重试整条链路，
-    每次重试又要跑满上限，等于把一次失控放大成数次。降级为一句「暂时查不到」
-    既符合提示词里「失败不要用相同参数重试」的预期，也真正止住开销。
+    超过上限或超时时就地降级为友好文案，而不是继续上抛（上抛会被主 Agent
+    重试整条链路，把一次失控放大成多次等待与开销）。
     """
+    timeout_s = SUBAGENT_TIMEOUT_SECONDS[kind]
     try:
-        response = await agent.ainvoke(
-            {"messages": [HumanMessage(content=prompt)]},
-            config={"recursion_limit": SUBAGENT_RECURSION_LIMITS[kind]},
+        response = await asyncio.wait_for(
+            agent.ainvoke(
+                {"messages": [HumanMessage(content=prompt)]},
+                config={"recursion_limit": SUBAGENT_RECURSION_LIMITS[kind]},
+            ),
+            timeout=timeout_s,
         )
     except GraphRecursionError:
         log.warning(
             f"[{kind}] 子 Agent 超过步数上限 {SUBAGENT_RECURSION_LIMITS[kind]}，已终止"
+        )
+        return fallback
+    except TimeoutError:
+        log.warning(
+            f"[{kind}] 子 Agent 超过耗时上限 {timeout_s:.0f}s，已终止降级"
         )
         return fallback
     return response["messages"][-1].content

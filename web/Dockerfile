@@ -36,6 +36,8 @@ FROM nginx:1.30-alpine AS runtime
 
 # 用自定义配置替换默认站点（含 SPA 回退与 /api 反代）
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# 预置默认上游指向单实例 backend:8000；蓝绿模式通过挂载覆盖此文件热切流
+RUN printf 'server backend:8000;\n' > /etc/nginx/conf.d/upstream.inc
 COPY --from=builder /web/dist /usr/share/nginx/html
 
 EXPOSE 80

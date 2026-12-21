@@ -5,6 +5,7 @@ import sys
 from langchain.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
+from app.config import config
 from app.shared.utils import log
 
 # ===================== 1. MCP 配置字典 =====================
@@ -118,8 +119,10 @@ async def get_namespace_tools(namespace: str) -> list[BaseTool]:
         valid_keys = ", ".join(NAMESPACE_MEMO.keys())
         raise ValueError(f"未知的 namespace '{namespace}'，有效值为: {valid_keys}")
 
-    # 2. 取出对应的配置字典
-    tools_config = MCPCONFIG.get(config_key, {})
+    # 2. 取出对应的配置字典（默认过滤国内无法直连的 duckduckgo-mcp-server，防反复超时卡顿）
+    tools_config = dict(MCPCONFIG.get(config_key, {}))
+    if not config.ENABLE_DUCKDUCKGO_MCP:
+        tools_config.pop("duckduckgo-mcp-server", None)
     if not tools_config:
         return []
 

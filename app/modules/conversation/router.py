@@ -17,6 +17,7 @@ from .schemas import (
     ConversationIdsRequest
 )
 from .service import ConversationService
+from .stream_hub import stream_hub
 from .dependencies import verify_conversation_owner
 
 # ===================== 路由定义 =====================
@@ -73,21 +74,19 @@ class ConversationRouter:
             ),
         ] = None,
     ):
-        """按轮次返回历史消息。
+        """按轮次返回历史消息，同时附带该会话是否正在后台生成（供切页/刷新后自动续接）。"""
+        page = await self.service.get_messages_page(id, limit=limit)
+        active_run = await stream_hub.get_active_run(id)
+        page["generating"] = active_run is not None
+        page["pending_user_message"] = active_run["user_message"] if active_run else None
+        return page
 
-        实现说明见 ConversationGateway.get_messages_page：
-        - 按「轮次」截断而非按条截断，避免出现有回答没提问的断裂；
-        - assistant 消息的 tool_calls 只保留工具名，剥掉模型的工具入参
-          （前端渲染不需要，且属于内部调度细节）。
-        """
-        return await self.service.get_messages_page(id, limit=limit)
-
-    # -------------------- 4. 流式发送消息 --------------------
+    # -------------------- 4. 流式发送消息（后台解耦） --------------------
     @router.post(
         "/{id}/messages",
         status_code=status.HTTP_200_OK,
         response_class=EventSourceResponse,
-        summary="流式对话",
+        summary="流式对话（后台解耦，切页/刷新不打断）",
         dependencies=[Depends(verify_conversation_owner)],
     )
     async def send_message(
@@ -95,14 +94,49 @@ class ConversationRouter:
         id: Annotated[ConversationId, Path()],
         req: ConversationMessageRequest,
     ) -> AsyncGenerator[ServerSentEvent, None]:
-        # 带上 user_id：Token 用量要按用户归属（LLM 回调在链路内部触发，
-        # 只能经上下文变量读到它）
-        async for chunk in self.service.send_message(req.message, id, self.current_user.id):
+        await stream_hub.start_generation(id, self.current_user.id, req.message)
+        async for chunk in stream_hub.subscribe(id):
+            if chunk.get("type") == "done":
+                yield ServerSentEvent(raw_data="[DONE]", event="done")
+                return
             yield ServerSentEvent(
                 raw_data=json.dumps(chunk, ensure_ascii=False),
                 event="message",
             )
         yield ServerSentEvent(raw_data="[DONE]", event="done")
+
+    @router.get(
+        "/{id}/stream",
+        status_code=status.HTTP_200_OK,
+        response_class=EventSourceResponse,
+        summary="重新订阅正在后台生成的流式对话",
+        dependencies=[Depends(verify_conversation_owner)],
+    )
+    async def attach_stream(
+        self,
+        id: Annotated[ConversationId, Path()],
+    ) -> AsyncGenerator[ServerSentEvent, None]:
+        async for chunk in stream_hub.subscribe(id):
+            if chunk.get("type") == "done":
+                yield ServerSentEvent(raw_data="[DONE]", event="done")
+                return
+            yield ServerSentEvent(
+                raw_data=json.dumps(chunk, ensure_ascii=False),
+                event="message",
+            )
+        yield ServerSentEvent(raw_data="[DONE]", event="done")
+
+    @router.post(
+        "/{id}/cancel",
+        status_code=status.HTTP_204_NO_CONTENT,
+        summary="主动停止正在进行的后台生成",
+        dependencies=[Depends(verify_conversation_owner)],
+    )
+    async def cancel_generation(
+        self,
+        id: Annotated[ConversationId, Path()],
+    ):
+        await stream_hub.cancel_generation(id)
         
     @router.patch(
         "/{id}",

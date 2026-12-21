@@ -1,0 +1,65 @@
+# ============================================================================
+# 单机蓝绿零停机部署叠加配置（叠加在 docker-compose.yml 之上使用）
+#
+# 用法（由 deploy/blue-green/deploy.sh 自动调用）：
+#   docker compose -f docker-compose.yml -f deploy/blue-green/docker-compose.bluegreen.yml \
+#     [-f docker-compose.override.yml] ...
+#
+# 设计要点：
+#   1. 平时只运行 backend-blue 或 backend-green 其中一个，零额外内存常驻开销；
+#   2. 发版时先拉起空闲槽位并等 /health 变绿，再热切 nginx upstream.inc；
+#   3. 旧槽位 stop_grace_period: 65s，配合 uvicorn --timeout-graceful-shutdown 60
+#      与 app/main.py 的 stream_hub.drain(55s)，等手头 SSE 对话全部吐完再退出。
+# ============================================================================
+
+x-backend-slot: &backend-slot
+  build:
+    context: ../..
+    dockerfile: Dockerfile
+  image: voyage-backend:latest
+  restart: unless-stopped
+  stop_grace_period: 65s
+  env_file:
+    - ../../.env
+  environment:
+    REDIS_URL: redis://redis:6379/7
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_DB: "7"
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-voyage}:${POSTGRES_PASSWORD:-voyage}@postgres:5432/${POSTGRES_DB:-voyage}
+    SHARE_BASE_URL: ${SHARE_BASE_URL:-http://localhost}
+    LOG_TO_FILE: "true"
+  volumes:
+    - ../../data:/app/data
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+    interval: 10s
+    timeout: 5s
+    start_period: 40s
+    retries: 6
+  depends_on:
+    redis:
+      condition: service_healthy
+    postgres:
+      condition: service_healthy
+  networks: [voyage]
+
+services:
+  # 屏蔽默认单实例 backend（仅保留在 profiles: [legacy] 下，避免被误启动）
+  backend:
+    profiles: ["legacy"]
+
+  backend-blue:
+    <<: *backend-slot
+    container_name: voyage-backend-blue
+    profiles: ["blue"]
+
+  backend-green:
+    <<: *backend-slot
+    container_name: voyage-backend-green
+    profiles: ["green"]
+
+  web:
+    depends_on: !reset []
+    volumes:
+      - ./upstream.inc:/etc/nginx/conf.d/upstream.inc:ro

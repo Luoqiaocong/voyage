@@ -11,6 +11,11 @@ class VoyageConfig(BaseSettings):
     # 使同一套业务代码可以在两个网关之间切换，无需改动调用方。
     LLM_CHANNEL: str = "opencode"
 
+    # ---------- MCP 工具开关 ----------
+    # DuckDuckGo 在国内服务器无法直连，开启后 travel 子 Agent 每次调搜索都会反复超时拖慢几十秒；
+    # 默认关闭（保留国内可直连的酒店/美食 MCP），海外部署可设 ENABLE_DUCKDUCKGO_MCP=true 开启。
+    ENABLE_DUCKDUCKGO_MCP: bool = False
+
     # ---------- 思考模式开关 ----------
     # True = 所有任务关闭思考（reasoning_effort="none"）。
     # 关闭后模型不再产出 reasoning_content，首字延迟更低、也省 reasoning token；

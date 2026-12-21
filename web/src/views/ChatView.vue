@@ -9,6 +9,8 @@ import MessageStream from '@/components/MessageStream.vue'
 import type { ToolStep } from '@/types/tool'
 import type { RdMsg } from '@/types/message'
 import {
+  attachChatStream,
+  cancelConversationStream,
   createConversation,
   deleteConversations,
   getMessagesPage,
@@ -16,6 +18,7 @@ import {
   renameConversation,
   streamChat,
   toolLabel,
+  type ChatChunk,
   type Conversation,
   type MessagesPage
 } from '@/api/conversation'
@@ -68,13 +71,30 @@ const streamReasoning = ref('')
 const streamTools = ref<ToolStep[]>([])
 const streamError = ref('')
 
-/**
- * 当前生成的中断控制器。
- *
- * 放在组件作用域而非 send() 局部：停止按钮在模板里，需要够得着它。
- * 生成结束（无论正常还是中断）都会置回 null，避免误用已失效的控制器。
- */
+const ACTIVE_CONV_KEY = 'voyage-active-conv'
+/** 当前流式订阅的中断控制器（仅断本地视图订阅；真正停止生成需显式调用 cancel 接口） */
 let abortCtl: AbortController | null = null
+/** 标记本次 abort 是否由用户主动点击「停止生成」触发 */
+let userStopped = false
+
+function rememberActiveConv(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem(ACTIVE_CONV_KEY, id)
+    else sessionStorage.removeItem(ACTIVE_CONV_KEY)
+  } catch {
+    /* 忽略无痕模式等存储受限环境 */
+  }
+}
+
+function detachLocalStream() {
+  if (!abortCtl) return
+  userStopped = false
+  const prev = abortCtl
+  abortCtl = null
+  prev.abort()
+  streaming.value = false
+  resetStream()
+}
 
 /** 工具调用序号，保证 v-for key 稳定 */
 let toolSeq = 0
@@ -208,17 +228,31 @@ function mergeAssistantRuns(list: RdMsg[]): RdMsg[] {
 let convReq = 0
 
 async function openConversation(id: string) {
-  if (streaming.value) return
+  // 切到别的会话时只退订本地视图流，不取消原会话的后台生成
+  if (streaming.value) detachLocalStream()
   const req = ++convReq
   activeId.value = id
+  rememberActiveConv(id)
   messages.value = []
   resetStream()
+  let shouldAttach = false
   try {
     // 用带 limit 的分页版本：长会话不必一次拉全量，减少首屏等待
     const page = (await getMessagesPage(id, HISTORY_ROUNDS)) as MessagesPage
     if (req !== convReq) return // 已切换到别的会话，丢弃本次结果
     messages.value = normalizeMessages(page)
     historyTruncated.value = page.truncated
+
+    if (page.generating) {
+      shouldAttach = true
+      const pending = (page.pending_user_message ?? '').trim()
+      if (pending) {
+        const last = messages.value[messages.value.length - 1]
+        if (!last || last.role !== 'user' || last.content.trim() !== pending) {
+          messages.value.push({ role: 'user', content: pending })
+        }
+      }
+    }
 
     // 顺手缓存摘要：这次已取到消息，可直接用首条用户消息，
     // 不必再为同一个会话多发一次请求
@@ -235,6 +269,9 @@ async function openConversation(id: string) {
   if (req !== convReq) return
   // 切换会话是用户主动操作，强制到底（不受「此前是否在翻历史」影响）
   scrollToBottom(false, true)
+  if (shouldAttach) {
+    void attachToRunningStream(id)
+  }
 }
 
 function resetStream() {
@@ -264,36 +301,18 @@ function resetStream() {
  * 也不会有变化，只需把焦点放回输入框。
  */
 async function newConversation() {
-  if (streaming.value) return
+  if (streaming.value) detachLocalStream()
   // 切到草稿态即作废「正在加载的历史」请求，避免它稍后回来覆盖空白对话
   convReq++
-  /*
-   * 点「新会话」就等于告诉系统：欢迎屏的使命结束了。
-   *
-   * 必须同时做两件事，缺一不可：
-   *   1. welcomeDismissed = true —— 立刻把欢迎屏关掉。
-   *      只有在「一条会话都没有」的场景下这一步才是决定性的：
-   *      那时 shouldShowWelcome 由 conversations.length === 0 直接判真，
-   *      **不看 lastWelcomeAt**，所以只写记录根本关不掉它 ——
-   *      用户看到的就是「点了没反应」（这是实测复现过的 bug）。
-   *   2. markWelcomeShown() —— 落一条「今天已经见过」的持久记录，
-   *      让刷新后（welcomeDismissed 随内存重置）不再重新弹出来。
-   */
   dismissWelcome()
 
-  /*
-   * 已经在草稿态：无需重来，把焦点交回输入框即可。
-   *
-   * 判据用 isDraft 而不是 `!activeId` —— 后者在**欢迎屏**上也为真，
-   * 那时若不进入草稿态，输入框根本不在 DOM 里（欢迎屏分支没有 composer），
-   * 后面那句 focus() 会静默失败。
-   */
   if (isDraft.value) {
     await nextTick()
     composerRef.value?.focus()
     return
   }
   activeId.value = null
+  rememberActiveConv(null)
   messages.value = []
   resetStream()
   historyTruncated.value = false
@@ -447,28 +466,36 @@ async function runTurn(text: string, echoUser: boolean) {
   }
 
   const cid = activeId.value!
+  rememberActiveConv(cid)
   if (echoUser) messages.value.push({ role: 'user', content: text })
-  streaming.value = true
-  /** 本次生成的中断控制器；用户点「停止生成」时用它断开连接 */
   const myCtl = new AbortController()
+  await consumeLiveStream(cid, streamChat(cid, text, myCtl.signal), myCtl)
+}
+
+/** 切回或刷新正在后台生成的会话时，自动回放已吐出内容并无缝继续流式消费 */
+async function attachToRunningStream(cid: string) {
+  if (activeId.value !== cid) return
+  const myCtl = new AbortController()
+  await consumeLiveStream(cid, attachChatStream(cid, myCtl.signal), myCtl)
+}
+
+async function consumeLiveStream(
+  cid: string,
+  stream: AsyncGenerator<ChatChunk>,
+  myCtl: AbortController
+) {
+  streaming.value = true
+  userStopped = false
   abortCtl = myCtl
   resetStream()
-  // 用户刚发送，强制到底（即便他此前在翻历史）
   scrollToBottom(false, true)
 
   let finished = false
   let aborted = false
 
   try {
-    for await (const chunk of streamChat(cid, text, myCtl.signal)) {
-      /*
-       * 事件名以 api/conversation.ts 的 SSE 解析层为准：那一层已把后端的
-       * tool_call / tool_result 归一成前端的 'tool'，并带上 label / phase /
-       * content。这里只消费归一后的类型，不要改成后端的事件名。
-       *
-       * （曾误判此处与后端事件名不匹配并改动过，实为误判：
-       *   抓原始 SSE 帧确认后端正常发出、前端解析层也正常映射。）
-       */
+    for await (const chunk of stream) {
+      if (abortCtl !== myCtl) return
       if (chunk.type === 'text') {
         streamText.value += chunk.content
         scrollToBottom()
@@ -489,40 +516,25 @@ async function runTurn(text: string, echoUser: boolean) {
       }
     }
   } catch (e: any) {
-    /*
-     * 用户主动停止时会抛 AbortError。这**不是错误**，不该弹提示吓人 ——
-     * 只需把已生成的内容保留下来即可。
-     * 其余异常才是真的失败。
-     */
     if (e?.name === 'AbortError') {
       aborted = true
     } else {
       streamError.value = e?.message ?? '对话请求失败'
     }
   } finally {
-    /*
-     * 竞态防护：只有当 abortCtl 仍是**本次**的控制器时才做收尾。
-     *
-     * 场景：用户点停止后立刻又发了一条（或快速连发两次）。此时旧请求的
-     * finally 会晚于新请求的初始化执行，若不加判断就会把新请求的
-     * streaming / abortCtl / 流式缓冲全部重置 —— 表现为「刚发出的消息
-     * 界面毫无反应」，且新请求再也无法被停止（控制器被置空）。
-     * 这是经典的 async 收尾竞态，只在快速操作时偶发，极易漏测。
-     */
     const isCurrent = abortCtl === myCtl
     if (isCurrent) {
       if (!finished) {
         if (!streamText.value.trim() && !streamTools.value.length) {
-          // 主动停止且一个字都没有：安静处理，不报错
           if (!aborted) streamError.value = streamError.value || 'AI 响应中断，请重试'
         } else {
-          // 已生成的部分照样落进消息列表，用户不会白等
-          if (aborted) ui.toast('已停止生成，保留已生成的内容', 'info')
+          if (aborted && userStopped) ui.toast('已停止生成，保留已生成的内容', 'info')
           commitAssistant()
         }
       }
       streaming.value = false
       abortCtl = null
+      userStopped = false
       resetStream()
       scrollToBottom(true)
       composerRef.value?.focus()
@@ -531,12 +543,14 @@ async function runTurn(text: string, echoUser: boolean) {
 }
 
 /**
- * 停止生成。
- *
- * 中断的连锁反应：abort() → 浏览器断开连接 → 服务端 SSE 生成器被取消 →
- * LangGraph 停止执行、不再继续调用模型与工具，因此不会继续消耗 token。
+ * 主动停止生成：同时通知后端取消后台任务并断开本地流，不再消耗 token。
  */
 function stopStreaming() {
+  const cid = activeId.value
+  userStopped = true
+  if (cid) {
+    void cancelConversationStream(cid).catch(() => {})
+  }
   abortCtl?.abort()
 }
 
@@ -991,27 +1005,28 @@ onMounted(async () => {
   }
 
   if (conversations.value.length > 0) {
-    await openConversation(conversations.value[0].id)
+    let savedId: string | null = null
+    try {
+      savedId = sessionStorage.getItem(ACTIVE_CONV_KEY)
+    } catch {
+      savedId = null
+    }
+    const target =
+      savedId && conversations.value.some((c) => c.id === savedId)
+        ? savedId
+        : conversations.value[0].id
+    await openConversation(target)
   }
 })
 
-/**
- * 欢迎屏一旦真的显示出来就记下时刻。
- *
- * ⚠️ 刻意**不加 immediate**：挂载那一刻 conversations 还是空数组
- * （loadConversations 尚未返回），会误判成「该显示欢迎屏」并把记录写掉 ——
- * 老用户当天就再也看不到欢迎屏了。只在它真正**变为**显示时记录。
- */
 watch(shouldShowWelcome, (show) => {
   if (show) markWelcomeShown()
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
-  // 离开页面时中断仍在进行的流式请求：否则后端会继续生成、前端也会在
-  // 组件已卸载后继续收到 chunk 并写状态（finally 里的赋值全部作用在
-  // 已销毁组件上），既浪费 token 也可能报错。
-  abortCtl?.abort()
+  // 离开页面时仅退订本地 SSE 视图，不调用 cancel —— 后端继续完成生成与落库，切回来自动续接
+  detachLocalStream()
 })
 
 watch(streaming, (v) => {

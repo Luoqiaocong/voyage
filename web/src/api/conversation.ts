@@ -38,6 +38,10 @@ export interface MessagesPage {
   total_rounds: number
   returned_rounds: number
   truncated: boolean
+  /** 后端是否仍有该会话的后台生成任务在运行 */
+  generating?: boolean
+  /** 若正在后台生成，本轮用户刚发出的提问内容（用于刷新后防丢与防重） */
+  pending_user_message?: string | null
 }
 
 /**
@@ -61,6 +65,11 @@ export async function renameConversation(conversationId: string, title: string):
 
 export async function deleteConversations(ids: string[]): Promise<void> {
   await http.post('/conversations/delete', { ids })
+}
+
+/** 主动通知后端停止某会话的后台生成（仅用户点「停止」时调用） */
+export async function cancelConversationStream(conversationId: string): Promise<void> {
+  await http.post(`/conversations/${conversationId}/cancel`)
 }
 
 export type ChatChunk =
@@ -158,39 +167,13 @@ function extractReadable(node: unknown, depth = 0): string {
 }
 
 
-/**
- * POST SSE 流式对话（fetch 实现，POST 无法用 EventSource）
- * 事件格式：event: message + data: {type, ...}；结束 event: done + data: [DONE]
- *
- * signal：用于**中断**。传入 AbortSignal 后，用户点「停止生成」即可让浏览器
- * 断开连接；服务端的 SSE 生成器随之被取消，模型调用与后续工具调用都会停下，
- * 不会继续白烧 token。
- *
- * 中断时会抛 AbortError —— 调用方需要识别它并当作「正常停止」处理，
- * 而不是当成错误弹提示。
- */
-export async function* streamChat(
-  conversationId: string,
-  message: string,
-  signal?: AbortSignal
+async function* consumeSseStream(
+  buildRequest: (token: string) => Promise<Response>
 ): AsyncGenerator<ChatChunk> {
-  const { API_BASE_URL, getAccessToken, refreshAccessToken, clearAuthStorage } = await import('./http')
+  const { getAccessToken, refreshAccessToken, clearAuthStorage } = await import('./http')
   let token = getAccessToken()
 
-  const doFetch = () =>
-    fetch(`${API_BASE_URL}/conversations/${conversationId}/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ message }),
-      // 把信号交给 fetch：中断会同时取消连接与 body 读取
-      signal
-    })
-
-  let res = await doFetch()
+  let res = await buildRequest(token)
   if (res.status === 401) {
     const ok = await refreshAccessToken()
     if (!ok) {
@@ -199,7 +182,7 @@ export async function* streamChat(
       return
     }
     token = getAccessToken()
-    res = await doFetch()
+    res = await buildRequest(token)
   }
 
   if (!res.ok) {
@@ -272,4 +255,43 @@ export async function* streamChat(
   } finally {
     reader.releaseLock()
   }
+}
+
+/** POST 发起新的一轮后台解耦流式对话并订阅其事件流 */
+export async function* streamChat(
+  conversationId: string,
+  message: string,
+  signal?: AbortSignal
+): AsyncGenerator<ChatChunk> {
+  const { API_BASE_URL } = await import('./http')
+  yield* consumeSseStream((token) =>
+    fetch(`${API_BASE_URL}/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ message }),
+      signal
+    })
+  )
+}
+
+/** GET 重新订阅某个正在后台生成的会话流（刷新/切页返回后无缝续接） */
+export async function* attachChatStream(
+  conversationId: string,
+  signal?: AbortSignal
+): AsyncGenerator<ChatChunk> {
+  const { API_BASE_URL } = await import('./http')
+  yield* consumeSseStream((token) =>
+    fetch(`${API_BASE_URL}/conversations/${conversationId}/stream`, {
+      method: 'GET',
+      headers: {
+        Accept: 'text/event-stream',
+        Authorization: `Bearer ${token}`
+      },
+      signal
+    })
+  )
 }

@@ -27,6 +27,7 @@ from app.shared.db.checkpoint import open_checkpointer
 from app.shared.redis import redis_client
 from app.shared.flush_task import usage_flush_task
 from app.shared.memory_task import memory_extract_task
+from app.modules.conversation.stream_hub import stream_hub
 
 
 @asynccontextmanager
@@ -46,6 +47,8 @@ async def lifespan(app: FastAPI):
                 yield
             finally:
                 prewarm_task.cancel()
+                # 蓝绿切换 / 优雅停机：先排空在跑的后台流式对话，避免切断线上用户回答
+                await stream_hub.drain(timeout=55.0)
                 AgentFactory.reset()   # 异常也兜底，且仍在连接关闭前
     finally:
         # 退出前收尾：先等记忆提炼（它用的是独立 DB 会话），再落库、关连接

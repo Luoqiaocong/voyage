@@ -33,3 +33,6 @@ web/.env.*
 # 本地审计日志导出（一次性清理的备份，不入库）
 audit_orphans_backup.json
 
+# 蓝绿部署运行期生成的动态上游文件（避免服务器 git pull 冲突）
+deploy/blue-green/upstream.inc
+
