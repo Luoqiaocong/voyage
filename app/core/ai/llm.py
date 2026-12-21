@@ -85,11 +85,16 @@ TASK_TEMPERATURES: dict[TaskKind, float] = {
 
 # 需要关闭「思考模式」的任务。
 #
-# 原因：deepseek-v4.1-flash 等模型默认开启思考，而思考模式下强制指定
-# tool_choice 会被上游拒绝（400 Thinking mode does not support this tool_choice）。
-# 结构化提取依赖强制工具调用，故必须关闭思考；其余任务是否思考由
-# config.LLM_DISABLE_REASONING 决定。
-TASK_REASONING_OFF: frozenset[TaskKind] = frozenset({TaskKind.EXTRACT})
+# 原因：
+# - EXTRACT：强制 tool_choice，思考模式下会被上游拒绝（400）；
+# - FACT / PLAN：车票、天气、酒店美食子 Agent 核心是调工具 + 整理结构化清单，
+#   开启深度思考会让每轮工具调用多耗 8-15 秒，极易撞子 Agent 超时上限；
+#   关闭思考后主 Agent（CHAT）仍保持完整思考质量，子 Agent 响应提速 2-3 倍。
+TASK_REASONING_OFF: frozenset[TaskKind] = frozenset({
+    TaskKind.EXTRACT,
+    TaskKind.FACT,
+    TaskKind.PLAN,
+})
 
 
 def get_task_llm(task: TaskKind, **overrides) -> BaseChatModel:

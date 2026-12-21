@@ -15,6 +15,9 @@ class VoyageConfig(BaseSettings):
     # DuckDuckGo 在国内服务器无法直连，开启后 travel 子 Agent 每次调搜索都会反复超时拖慢几十秒；
     # 默认关闭（保留国内可直连的酒店/美食 MCP），海外部署可设 ENABLE_DUCKDUCKGO_MCP=true 开启。
     ENABLE_DUCKDUCKGO_MCP: bool = False
+    # AI_Go_Hotel_MCP 包含 12 个拆分细粒度工具，与一键式 hotel-recommend 高度重叠，
+    # 易导致 travel 子 Agent 多轮调用触发 45s 超时；默认关闭，仅保留精简高速的酒店/美食工具。
+    ENABLE_AIGO_HOTEL_MCP: bool = False
 
     # ---------- 思考模式开关 ----------
     # True = 所有任务关闭思考（reasoning_effort="none"）。

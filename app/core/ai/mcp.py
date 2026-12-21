@@ -119,10 +119,12 @@ async def get_namespace_tools(namespace: str) -> list[BaseTool]:
         valid_keys = ", ".join(NAMESPACE_MEMO.keys())
         raise ValueError(f"未知的 namespace '{namespace}'，有效值为: {valid_keys}")
 
-    # 2. 取出对应的配置字典（默认过滤国内无法直连的 duckduckgo-mcp-server，防反复超时卡顿）
+    # 2. 取出对应的配置字典（按开关过滤不可直连或冗余高耗时 MCP，避免反复超时拖慢响应）
     tools_config = dict(MCPCONFIG.get(config_key, {}))
     if not config.ENABLE_DUCKDUCKGO_MCP:
         tools_config.pop("duckduckgo-mcp-server", None)
+    if not config.ENABLE_AIGO_HOTEL_MCP:
+        tools_config.pop("AI_Go_Hotel_MCP", None)
     if not tools_config:
         return []
 

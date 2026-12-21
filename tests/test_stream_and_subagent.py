@@ -123,6 +123,39 @@ def test_travel_recursion_limit_is_bounded():
     assert travel_tools.SUBAGENT_TIMEOUT_SECONDS["travel"] <= 60
 
 
+def test_ticket_presale_date_resolution():
+    """15 天预售期内原样查询；超出 15 天自动映射到 2~8 天内同星期几参考日。"""
+    from datetime import date
+
+    today = date(2026, 12, 21)  # 周一
+
+    # 第 15 天（含当天，delta=14）仍在预售期内
+    q, beyond, delta = travel_tools.resolve_ticket_query_date("2027-01-04", today=today)
+    assert (q, beyond, delta) == ("2027-01-04", False, 14)
+
+    # 春节远期（2027-02-09 周二，delta=50）应映射到 2~8 天内最近的周二（2026-12-29）
+    q2, beyond2, delta2 = travel_tools.resolve_ticket_query_date("2027-02-09", today=today)
+    assert beyond2 is True
+    assert delta2 == 50
+    ref = date.fromisoformat(q2)
+    assert 2 <= (ref - today).days <= 8
+    assert ref.weekday() == date(2027, 2, 9).weekday()
+
+    # 非标准日期格式不抛异常，原样返回
+    q3, beyond3, _ = travel_tools.resolve_ticket_query_date("下周五", today=today)
+    assert (q3, beyond3) == ("下周五", False)
+
+
+def test_subagent_reasoning_off_and_aigo_disabled_by_default():
+    from app.config import config
+    from app.core.ai.llm import TASK_REASONING_OFF, TaskKind
+
+    assert TaskKind.FACT in TASK_REASONING_OFF
+    assert TaskKind.PLAN in TASK_REASONING_OFF
+    assert TaskKind.CHAT not in TASK_REASONING_OFF
+    assert config.ENABLE_AIGO_HOTEL_MCP is False
+
+
 def test_stream_hub_disconnect_does_not_abort_and_reconnect_replays():
     """订阅者断开（模拟切页/刷新）不影响后台完成，重新订阅可完整回放全部片段。"""
     import app.modules.conversation.stream_hub as hub_mod

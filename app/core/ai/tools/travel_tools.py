@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime
+from datetime import date as date_type, datetime, timedelta
 
 from langchain.messages import HumanMessage
 from langchain.tools import tool
@@ -27,9 +27,40 @@ SUBAGENT_RECURSION_LIMITS = {
 #: 步数上限防无限循环，超时上限防慢速外部 MCP 节点长期阻塞主 Agent 黑盒等待。
 SUBAGENT_TIMEOUT_SECONDS = {
     "ticket": 25.0,
-    "weather": 25.0,
-    "travel": 45.0,
+    "weather": 20.0,
+    "travel": 35.0,
 }
+
+#: 12306 预售期天数（含当天共 15 天，即 today + 0 .. today + 14）
+PRESALE_MAX_DAYS_AHEAD = 14
+
+
+def resolve_ticket_query_date(
+    date_str: str, today: date_type | None = None
+) -> tuple[str, bool, int]:
+    """判断查票日期是否超出 12306 15 天预售期。
+
+    超出时返回一个近期（2~8 天内）同星期几的参考日期，避免子 Agent
+    去查尚未开售的空白日期反复重试直到撞步数上限。
+
+    Returns:
+        (实际查询日期 YYYY-MM-DD, 是否超出预售期, 距今天数)
+    """
+    try:
+        target = date_type.fromisoformat(date_str)
+    except ValueError:
+        return date_str, False, 0
+
+    base_today = today or datetime.now().date()  # noqa: DTZ005
+    delta = (target - base_today).days
+    if delta <= PRESALE_MAX_DAYS_AHEAD:
+        return date_str, False, delta
+
+    # 选今天后 2~8 天内与目标日期同星期几的一天作为常规时刻/票价参考
+    ref_start = base_today + timedelta(days=2)
+    weekday_offset = (target.weekday() - ref_start.weekday()) % 7
+    ref_date = ref_start + timedelta(days=weekday_offset)
+    return ref_date.isoformat(), True, delta
 
 
 async def _invoke_subagent(agent, prompt: str, *, kind: str, fallback: str) -> str:
@@ -102,12 +133,23 @@ async def ticket_schedule(
         return "ERROR: origin/destination/date 均为必填，请重新调用并补全。"
 
     agent = await get_ticket_agent()
-    msg = f"帮我查一下 {date} 从 {origin} 到 {destination} 的车票。细化要求：{requirements}"
+    query_date, beyond_presale, days_ahead = resolve_ticket_query_date(date)
+    if beyond_presale:
+        msg = (
+            f"用户计划出发日期为 {date}（距今 {days_ahead} 天），已超出 12306 当前 15 天预售期，该日班次尚未开售。\n"
+            f"请**不要**查询未开售日期 {date}，而是直接查询近期同星期几（{query_date}）"
+            f"从 {origin} 到 {destination} 的车次作为常规时刻与票价参考。细化要求：{requirements}\n"
+            f"回复开头必须明确注明：「{date} 尚未进入 12306 预售期（提前 15 天开售），"
+            f"以下为近期同星期几（{query_date}）的常规参考班次与票价，具体以开售后为准」。"
+        )
+    else:
+        msg = f"帮我查一下 {date} 从 {origin} 到 {destination} 的车票。细化要求：{requirements}"
+
     return await _invoke_subagent(
         agent,
         msg,
         kind="ticket",
-        fallback="车次信息暂时查询不到（查询步骤过多已中止），请稍后再试或缩小查询范围。",
+        fallback="票务查询工具暂时超时或异常（并非该日无车次），请稍后再试或直接在 12306 核实。",
     )
 
 
