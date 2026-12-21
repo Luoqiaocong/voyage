@@ -5,6 +5,10 @@ const props = defineProps<{
   modelValue: string
   streaming: boolean
   quickPrompts: string[]
+  /** 用户正在向上浏览方案时收窄为迷你追问条，让出更多阅读视野 */
+  compact?: boolean
+  /** 当前会话是否已有消息：已有对话后不再常驻占位快捷芯片条 */
+  hasMessages?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -49,31 +53,21 @@ watch(inputEl, (el) => {
 /** 输入框是否获得焦点：用于提示行显隐，以及键盘/触屏下的聚焦态表现 */
 const inputFocused = ref(false)
 
-/**
- * 底部提示行的显示时机。
- *
- * 原先提示行**常驻**，但它平时只是重复表头已经写过的 placeholder，
- * 真正有信息量的时刻是「光标已在输入框里、却还没想好写什么」。
- * 所以改为：聚焦时显示，或已经在输入内容时显示（此时提示的是换行方式）。
- * 好处是静息状态下输入区更干净，底部也不再多占一行。
- */
-const showInputHint = computed(() => inputFocused.value || !!props.modelValue.trim())
-
-/**
- * 是否可以发送。
- *
- * 抽成 computed 而不是在模板里写两遍 `input.trim()` ——
- * 按钮的 disabled 与 send-btn--ready（高亮态）必须用**同一个判断**，
- * 否则会出现「看起来可点但点了没反应」这类不一致。
- */
-const canSend = computed(() => props.modelValue.trim().length > 0)
+/** 滚动阅读态迷你胶囊：向上翻看长方案且未输入/未聚焦时平滑收窄 */
+const isCompact = computed(
+  () => Boolean(props.compact) && !inputFocused.value && !props.modelValue.trim() && !props.streaming
+)
 
 /**
  * 是否展示快捷示例。
- * 只在「没在生成」且「输入框为空」时出现：用户一开始打字，
- * 建议就从帮助变成了干扰，而且那一行会把输入框顶上去。
+ * 仅在「空会话」「没在生成」且「输入框为空」时出现，
+ * 已有对话后把空间全部让给消息内容，避免底部盒子过于臃肿。
  */
-const showQuickChips = computed(() => !props.streaming && !props.modelValue.trim())
+const showQuickChips = computed(
+  () => !props.hasMessages && !props.streaming && !props.modelValue.trim()
+)
+
+const canSend = computed(() => props.modelValue.trim().length > 0)
 
 /**
  * 快捷芯片的配色。
@@ -146,12 +140,8 @@ defineExpose({ focus })
     视觉上只是「挨着」；合起来之后它们是一组，聚焦时整组一起高亮，
     「这些芯片是用来填这个框的」这层关系就不用靠猜。
   -->
-  <div class="composer">
-    <!--
-      快捷示例：只在输入框为空且没在生成时出现。
-      用户一旦开始打字就收起 —— 那时的建议会变成干扰。
-      横向滚动（不换行）：窄屏下不会挤成多行把输入框顶上去。
-    -->
+  <div class="composer" :class="{ 'composer--compact': isCompact }">
+    <!-- 快捷示例：仅空会话展示，聊起来后把纵向空间留给方案正文 -->
     <Transition name="chips">
       <div v-if="showQuickChips" class="composer__chips">
         <span class="composer__chips-label">试试</span>
@@ -170,14 +160,18 @@ defineExpose({ focus })
       </div>
     </Transition>
 
-    <div class="composer__row">
+    <div class="composer__main">
       <textarea
         ref="inputEl"
         :value="modelValue"
         class="composer__box"
         rows="1"
         :placeholder="
-          streaming ? '正在回答，稍候可以继续追问…' : '说说你想去哪、几天、预算多少…'
+          streaming
+            ? '正在回答，Esc 可停止…'
+            : isCompact
+              ? '继续追问…'
+              : '说说你想去哪、几天、预算多少…（Enter 发送）'
         "
         :disabled="streaming"
         @input="updateInput(($event.target as HTMLTextAreaElement).value)"
@@ -187,60 +181,32 @@ defineExpose({ focus })
         aria-label="输入你的旅行需求"
       ></textarea>
 
-      <!--
-        底部条：左侧是快捷键与字数，右侧是发送按钮。
-        按钮**收在框内**（而不是框外另起一列）——
-        放在外面会把输入框挤短、整块拉得很长；收进来之后
-        输入框能用满整行宽度，视觉上也更像常见的对话输入框。
-
-        键帽提示按需淡出（不是 v-if 移除）：位置始终占着，
-        否则按钮会随提示显隐左右跳动。
-      -->
-      <div class="composer__foot">
-        <span class="kbd-hint" :class="{ 'kbd-hint--hidden': !showInputHint }">
-          <template v-if="!streaming">
-            <kbd>Enter</kbd> 发送
-            <span class="kbd-hint__sep">·</span>
-            <kbd>Shift</kbd><kbd>Enter</kbd> 换行
-          </template>
-          <!-- 生成中改提示「可中断」，否则用户不知道有这条快捷方式 -->
-          <template v-else>
-            <kbd>Esc</kbd> 停止生成
-          </template>
-        </span>
-
-        <span class="composer__foot-right">
-          <span v-if="modelValue.trim()" class="charcount">{{ modelValue.length }}</span>
-          <!--
-            流式期间同一个按钮变为「停止生成」。
-            用同一个位置而不是新增按钮：这里本就是「提交/取消本次生成」的位置，
-            语义随状态切换比并排两个按钮更符合直觉。
-          -->
-          <button
-            v-if="streaming"
-            class="send-btn send-btn--stop"
-            type="button"
-            aria-label="停止生成"
-            title="停止生成（已生成的内容会保留）"
-            @click="emit('stop')"
-          >
-            <span class="send-btn__stop" aria-hidden="true"></span>
-          </button>
-          <button
-            v-else
-            class="send-btn"
-            :class="{ 'send-btn--ready': canSend }"
-            :disabled="!canSend"
-            aria-label="发送消息"
-            title="发送（Enter）"
-            @click="emit('send')"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </button>
-        </span>
-      </div>
+      <span class="composer__actions">
+        <span v-if="modelValue.trim()" class="charcount">{{ modelValue.length }}</span>
+        <button
+          v-if="streaming"
+          class="send-btn send-btn--stop"
+          type="button"
+          aria-label="停止生成"
+          title="停止生成（Esc）"
+          @click="emit('stop')"
+        >
+          <span class="send-btn__stop" aria-hidden="true"></span>
+        </button>
+        <button
+          v-else
+          class="send-btn"
+          :class="{ 'send-btn--ready': canSend }"
+          :disabled="!canSend"
+          aria-label="发送消息"
+          title="发送（Enter 发送，Shift+Enter 换行）"
+          @click="emit('send')"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </span>
     </div>
   </div>
 </template>
@@ -259,13 +225,39 @@ defineExpose({ focus })
 .composer {
   flex-shrink: 0;
   width: min(800px, calc(100% - 48px));
-  margin: 0 auto 22px;
-  padding: 12px 16px 12px 20px;
+  max-width: 800px;
+  margin: 0 auto 12px;
+  padding: 8px 10px 8px 16px;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 20px;
+  border-radius: 22px;
   background: #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04), 0 10px 26px rgba(15, 23, 42, 0.06);
-  transition: border-color 0.2s ease, box-shadow 0.24s ease, background-color 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04), 0 8px 22px rgba(15, 23, 42, 0.06);
+  transition:
+    max-width 0.24s cubic-bezier(0.2, 0.7, 0.2, 1),
+    padding 0.22s ease,
+    margin-bottom 0.22s ease,
+    border-color 0.2s ease,
+    box-shadow 0.24s ease,
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+/* 向上浏览长方案时平滑收窄为底部迷你追问胶囊，释放更多阅读区域 */
+.composer--compact {
+  max-width: 320px;
+  margin-bottom: 10px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+}
+:root[data-theme='dark'] .composer--compact {
+  background: rgba(22, 36, 54, 0.88);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+}
+.composer--compact:hover {
+  border-color: rgba(37, 99, 235, 0.32);
 }
 :root[data-theme='dark'] .composer {
   background: #162436;
@@ -323,68 +315,42 @@ defineExpose({ focus })
 }
 .composer__chips-scroll::-webkit-scrollbar { display: none; }
 
-/* ---- ② 输入行：更高更舒展的输入体验 ---- */
-.composer__row {
+/* ---- ② 输入行：单行紧凑并排（输入框 + 右侧发送按钮），释放垂直阅读面积 ---- */
+.composer__main {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 .composer__box {
-  width: 100%;
-  min-height: 46px;
-  max-height: 180px;
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 160px;
   overflow-y: auto;
   resize: none;
   border: none;
   background: transparent;
-  padding: 10px 6px 6px;
-  font-size: 0.95rem;
-  line-height: 1.65;
+  padding: 6px 4px;
+  font-size: 0.93rem;
+  line-height: 1.5;
   color: var(--text);
+}
+.composer--compact .composer__box {
+  min-height: 30px;
+  padding: 4px 2px;
+  font-size: 0.86rem;
+  cursor: pointer;
 }
 .composer__box:focus { outline: none; }
 .composer__box::placeholder { color: var(--text3); }
 .composer__box:disabled { cursor: not-allowed; }
 
-/* ---- ③ 底部条：左键帽、右发送 ---- */
-.composer__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 32px;
-  padding: 0 2px 0 8px;
-}
-.composer__foot-right {
+.composer__actions {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
-/*
- * 键帽提示：仍然「按需出现」的语义 —— 静息时淡出，聚焦或有内容时淡入。
- * 但它所在的位置**始终占位**（不是 v-if），这样按钮不会随提示显隐而左右跳动。
- */
-.kbd-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.68rem;
-  color: var(--text3);
-  user-select: none;
-  transition: opacity 0.2s ease;
-}
-.kbd-hint--hidden { opacity: 0; }
-.kbd-hint kbd {
-  font-family: var(--mono);
-  font-size: 0.64rem;
-  line-height: 1;
-  padding: 3px 5px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--panel2);
-  color: var(--text2);
-  box-shadow: 0 1px 0 var(--border);
-}
-.kbd-hint__sep { opacity: 0.5; }
 
 .charcount {
   font-family: var(--mono);
@@ -407,14 +373,18 @@ defineExpose({ focus })
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: #f3f5f8;
   color: var(--text3);
   border: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow: none;
-  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s;
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s, width 0.18s, height 0.18s;
+}
+.composer--compact .send-btn {
+  width: 30px;
+  height: 30px;
 }
 :root[data-theme='dark'] .send-btn {
   background: rgba(255, 255, 255, 0.06);
@@ -557,10 +527,8 @@ defineExpose({ focus })
 }
 
 @media (max-width: 860px) {
-  /* 窄屏没有物理键盘，键帽提示没有意义，收起以省一行高度 */
-  .kbd-hint { display: none; }
-  /* 输入区在窄屏贴着容器边（不再叠加自身外边距，避免双重留白） */
-  .composer { width: calc(100% - 24px); margin: 0 auto 12px; padding: 6px 8px 8px 12px; border-radius: 18px; }
+  .composer { width: calc(100% - 24px); margin: 0 auto 10px; padding: 6px 8px 6px 12px; border-radius: 20px; }
+  .composer--compact { max-width: 260px; padding: 4px 6px 4px 12px; }
   .composer__chips-scroll { gap: 5px; }
 }
 </style>

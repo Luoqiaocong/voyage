@@ -156,6 +156,16 @@ def test_subagent_reasoning_off_and_aigo_disabled_by_default():
     assert config.ENABLE_AIGO_HOTEL_MCP is False
 
 
+def test_weather_open_meteo_helpers_and_limits():
+    from app.core.ai.agents.weather import _location_candidates, _wmo_text
+
+    assert _wmo_text(0) == "晴"
+    assert _wmo_text(61) == "小雨"
+    assert _location_candidates("杭州市") == ["杭州市", "杭州"]
+    assert travel_tools.SUBAGENT_RECURSION_LIMITS["weather"] >= 12
+    assert travel_tools.SUBAGENT_RECURSION_LIMITS["ticket"] >= 14
+
+
 def test_stream_hub_disconnect_does_not_abort_and_reconnect_replays():
     """订阅者断开（模拟切页/刷新）不影响后台完成，重新订阅可完整回放全部片段。"""
     import app.modules.conversation.stream_hub as hub_mod

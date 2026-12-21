@@ -1479,6 +1479,8 @@ watch(streaming, (v) => {
             v-model="input"
             :streaming="streaming"
             :quick-prompts="quickPrompts"
+            :compact="awayFromBottom && renderedMessages.length > 0 && !streaming"
+            :has-messages="renderedMessages.length > 0"
             @send="send"
             @stop="stopStreaming"
             @pick="fillInput"
@@ -2161,7 +2163,7 @@ watch(streaming, (v) => {
 .jump-bottom {
   position: absolute;
   right: 18px;
-  bottom: 178px;       /* 让开输入区高度（含快捷芯片行） */
+  bottom: 72px;       /* 贴近紧凑输入区上方 */
   z-index: 5;
   display: inline-flex;
   align-items: center;
@@ -2214,7 +2216,7 @@ watch(streaming, (v) => {
 
 /* 窄屏隐藏文案，只留图标，避免遮挡内容 */
 @media (max-width: 640px) {
-  .jump-bottom { padding: 9px; right: 12px; bottom: 160px; }
+  .jump-bottom { padding: 9px; right: 12px; bottom: 64px; }
   .jump-bottom__text { display: none; }
 }
 

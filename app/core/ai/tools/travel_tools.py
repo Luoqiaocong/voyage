@@ -18,16 +18,16 @@ from app.shared.utils import log
 #: 1380 万 token。这里按各子 Agent 的正常工作量给上限：正常一轮查票约
 #: 4-8 个 super-step，12 足够；天气更简单；travel 要做多次搜索/抓取，给宽些。
 SUBAGENT_RECURSION_LIMITS = {
-    "ticket": 12,
-    "weather": 8,
-    "travel": 16,
+    "ticket": 16,
+    "weather": 14,
+    "travel": 18,
 }
 
 #: 子 Agent 单次调用的墙钟超时上限（秒）。
 #: 步数上限防无限循环，超时上限防慢速外部 MCP 节点长期阻塞主 Agent 黑盒等待。
 SUBAGENT_TIMEOUT_SECONDS = {
     "ticket": 25.0,
-    "weather": 20.0,
+    "weather": 25.0,
     "travel": 35.0,
 }
 
