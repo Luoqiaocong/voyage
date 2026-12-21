@@ -22,6 +22,7 @@ import { listMemories } from '@/api/memory'
 import { useUiStore } from '@/stores/ui'
 import { useLogout } from '@/composables/useLogout'
 import { canAccessAdmin, roleLabel } from '@/utils/role'
+import { getPasswordRules, passwordWeakReason } from '@/utils/passwordRule'
 import { useUserStore } from '@/stores/user'
 
 type TabKey = 'profile' | 'memories' | 'security'
@@ -151,6 +152,7 @@ const pwdStrength = computed(() => {
   return { score: s, label: labels[s], hint: hints[s] }
 })
 
+const pwdRules = computed(() => getPasswordRules(pwdForm.next))
 const pwdMismatch = computed(
   () => pwdForm.confirm.length > 0 && pwdForm.next !== pwdForm.confirm
 )
@@ -158,7 +160,7 @@ const canSubmitPwd = computed(
   () =>
     !savingPwd.value &&
     pwdForm.current.length > 0 &&
-    pwdForm.next.length >= 8 &&
+    passwordWeakReason(pwdForm.next) === null &&
     pwdForm.next === pwdForm.confirm
 )
 
@@ -208,8 +210,9 @@ function resetProfile() {
 }
 
 async function savePassword() {
-  if (pwdForm.next.length < 8) {
-    ui.toast('新密码至少 8 位', 'error')
+  const pwdReason = passwordWeakReason(pwdForm.next)
+  if (pwdReason) {
+    ui.toast(pwdReason, 'error')
     return
   }
   if (pwdForm.next !== pwdForm.confirm) {
@@ -644,7 +647,7 @@ onUnmounted(() => {
                     :type="showPwd ? 'text' : 'password'"
                     minlength="8"
                     autocomplete="new-password"
-                    placeholder="至少 8 位"
+                    placeholder="至少 8 位，含大小写字母与数字"
                   />
                   <button
                     class="pf-pwd__eye"
@@ -655,6 +658,13 @@ onUnmounted(() => {
                     <TravelIcon :name="showPwd ? 'eye-off' : 'eye'" :size="15" />
                   </button>
                 </div>
+
+                <ul class="pf-pwd-rules" aria-label="新密码要求">
+                  <li v-for="r in pwdRules" :key="r.key" :class="{ 'is-ok': r.ok }">
+                    <span aria-hidden="true">{{ r.ok ? '✓' : '·' }}</span>
+                    {{ r.label }}
+                  </li>
+                </ul>
 
                 <div v-if="pwdForm.next" class="pf-strength">
                   <span class="pf-strength__bars">
@@ -1351,6 +1361,26 @@ onUnmounted(() => {
 }
 
 /* 补绑真实邮箱 & 三方账号密码提示 */
+.pf-pwd-rules {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.76rem;
+  color: var(--text3);
+}
+.pf-pwd-rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: color 0.16s ease;
+}
+.pf-pwd-rules li.is-ok {
+  color: var(--success);
+  font-weight: 550;
+}
 .pf-bind-box {
   padding: 16px 18px;
   border-radius: 14px;

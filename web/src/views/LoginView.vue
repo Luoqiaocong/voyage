@@ -22,6 +22,7 @@ import AppNavbar from '@/components/AppNavbar.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { AUTH_COPY } from '@/constants/copy'
+import { getPasswordRules, passwordWeakReason } from '@/utils/passwordRule'
 
 type Mode = 'login' | 'register'
 
@@ -54,6 +55,7 @@ const codeInputEl = ref<HTMLInputElement | null>(null)
 const loginPwdEl = ref<HTMLInputElement | null>(null)
 const showCodeHelp = ref(false)
 
+const regPwdRules = computed(() => getPasswordRules(regForm.password))
 const pwdStrength = computed(() => {
   const v = regForm.password
   if (!v) return 0
@@ -245,8 +247,9 @@ function validateRegister(): boolean {
     errors.username = AUTH_COPY.usernameLength
     ok = false
   }
-  if (regForm.password.length < 8) {
-    errors.password = AUTH_COPY.passwordShort
+  const pwdReason = passwordWeakReason(regForm.password)
+  if (pwdReason) {
+    errors.password = pwdReason
     ok = false
   }
   return ok
@@ -474,7 +477,7 @@ async function handleRegister() {
                 class="auth__pill auth__pill--pwd"
                 :type="showRegPwd ? 'text' : 'password'"
                 autocomplete="new-password"
-                placeholder="设置密码（至少 8 位）"
+                placeholder="设置密码（至少 8 位，含大小写字母与数字）"
                 aria-label="设置密码"
                 @input="clearError('password')"
               />
@@ -487,6 +490,12 @@ async function handleRegister() {
                 <TravelIcon :name="showRegPwd ? 'eye-off' : 'eye'" :size="16" />
               </button>
             </div>
+            <ul class="auth__rules" aria-label="密码要求">
+              <li v-for="r in regPwdRules" :key="r.key" :class="{ 'is-ok': r.ok }">
+                <span aria-hidden="true">{{ r.ok ? '✓' : '·' }}</span>
+                {{ r.label }}
+              </li>
+            </ul>
             <div v-if="regForm.password" class="auth__meter" aria-live="polite">
               <span class="auth__meter-track">
                 <span
@@ -762,7 +771,27 @@ async function handleRegister() {
   color: var(--text2);
 }
 
-/* 密码强度 */
+/* 密码规则与强度 */
+.auth__rules {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.74rem;
+  color: var(--text3);
+}
+.auth__rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: color 0.16s ease;
+}
+.auth__rules li.is-ok {
+  color: var(--success);
+  font-weight: 550;
+}
 .auth__meter {
   display: flex;
   align-items: center;

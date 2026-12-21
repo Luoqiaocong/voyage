@@ -74,37 +74,61 @@ class RegisterUserRequest(UserBaseRequest):
                 }
             }
     
-class LoginUserRequest(UserBaseRequest):
-    
+class LoginUserRequest(BaseModel):
+    """用户登录请求：刻意不做密码复杂度校验。
+
+    原因：登录时输错密码（少打字符、忘切大小写等）应统一交由 service 层
+    走恒定时间哈希比对并返回「邮箱或密码错误」，既符合用户直觉，
+    也避免在登录接口泄露密码策略或拦住历史弱密码账号。
+    """
+    email: Annotated[EmailStr, Field(description="邮箱地址")]
+    password: Annotated[str, Field(description="用户密码", min_length=1)]
+
     model_config = {
                 "json_schema_extra": {
                     "examples": [
                         {
                             "email": "admin@example.com",
-                            "password": "1234567890"
+                            "password": "Password123"
                         }
                     ]
                 }
             }
 
 class UserChangePasswordRequest(BaseModel):
-    current_password: Annotated[str, Field(description="当前密码", min_length=8)]
-    new_password: Annotated[str, Field(description="新密码", min_length=8)]
-    
+    current_password: Annotated[str, Field(description="当前密码", min_length=1)]
+    new_password: Annotated[str, Field(description="新密码：至少 8 位，含大小写字母与数字")]
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_new_password(cls, v: str) -> str:
+        reason = password_weak_reason(v)
+        if reason:
+            raise ValueError(reason)
+        return v
+
     model_config = {
         "json_schema_extra": {
             "examples": [
                 {
-                    "current_password": "1234567890",
-                    "new_password": "1234567890abc"
+                    "current_password": "OldPassword1",
+                    "new_password": "NewPassword2"
                 }
             ]
         }
     }
-    
+
 class UserResetPasswordRequest(BaseModel):
-    password: Annotated[str, Field(description="新密码", min_length=8)]
+    password: Annotated[str, Field(description="新密码：至少 8 位，含大小写字母与数字")]
     token: Annotated[str, Field(description="重置密码 临时Token")]
+
+    @field_validator("password")
+    @classmethod
+    def _check_reset_password(cls, v: str) -> str:
+        reason = password_weak_reason(v)
+        if reason:
+            raise ValueError(reason)
+        return v
 
 
 class UserDeleteAccountRequest(BaseModel):

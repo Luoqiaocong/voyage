@@ -14,6 +14,7 @@ import AppNavbar from '@/components/AppNavbar.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { AUTH_COPY } from '@/constants/copy'
+import { getPasswordRules, passwordWeakReason } from '@/utils/passwordRule'
 
 const router = useRouter()
 const ui = useUiStore()
@@ -114,8 +115,9 @@ async function handleVerify() {
 async function handleReset() {
   Object.keys(errors).forEach((k) => delete errors[k])
 
-  if (form.password.length < 8) {
-    errors.password = AUTH_COPY.passwordShort
+  const pwdReason = passwordWeakReason(form.password)
+  if (pwdReason) {
+    errors.password = pwdReason
     return
   }
   if (form.password !== form.confirm) {
@@ -142,6 +144,7 @@ function backToStep1() {
   step.value = 1
 }
 
+const pwdRules = computed(() => getPasswordRules(form.password))
 const pwdStrength = computed(() => {
   const v = form.password
   if (!v) return { score: 0, label: '' }
@@ -177,7 +180,7 @@ const pwdMismatch = computed(
 
         <h1 class="auth__title">{{ step === 1 ? '找回密码' : '设置新密码' }}</h1>
         <p class="auth__sub">
-          {{ step === 1 ? '验证注册邮箱后，即可重新设置密码。' : '请为你的账号设置一个至少 8 位的新密码。' }}
+          {{ step === 1 ? '验证注册邮箱后，即可重新设置密码。' : '请设置至少 8 位的新密码，需包含大小写字母与数字。' }}
         </p>
 
         <!-- 极简两步指示 -->
@@ -264,7 +267,7 @@ const pwdMismatch = computed(
                 :class="{ 'auth__pill--bad': errors.password }"
                 :type="showPwd ? 'text' : 'password'"
                 autocomplete="new-password"
-                placeholder="设置新密码（至少 8 位）"
+                placeholder="设置新密码（至少 8 位，含大小写字母与数字）"
                 aria-label="新密码"
                 @input="clearError('password')"
               />
@@ -277,6 +280,12 @@ const pwdMismatch = computed(
                 <TravelIcon :name="showPwd ? 'eye-off' : 'eye'" :size="16" />
               </button>
             </div>
+            <ul class="auth__rules" aria-label="新密码要求">
+              <li v-for="r in pwdRules" :key="r.key" :class="{ 'is-ok': r.ok }">
+                <span aria-hidden="true">{{ r.ok ? '✓' : '·' }}</span>
+                {{ r.label }}
+              </li>
+            </ul>
             <div v-if="form.password" class="auth__meter" aria-live="polite">
               <span class="auth__meter-track">
                 <span
@@ -524,6 +533,27 @@ const pwdMismatch = computed(
   color: var(--text3);
   background: var(--panel2);
   cursor: not-allowed;
+}
+
+.auth__rules {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.74rem;
+  color: var(--text3);
+}
+.auth__rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: color 0.16s ease;
+}
+.auth__rules li.is-ok {
+  color: var(--success);
+  font-weight: 550;
 }
 
 .auth__meter {

@@ -184,3 +184,22 @@ def test_virtual_email_detection_and_user_info_schema():
     assert dumped["email"] == "linuxdo_12345@linuxdo.invalid"
     assert dumped["has_real_email"] is False
     assert dumped["oauth_providers"] == ["linuxdo"]
+
+
+def test_login_schema_does_not_enforce_password_complexity():
+    """登录接口不应校验密码复杂度（输错密码应统一报密码错误），而注册/重置必须校验。"""
+    import pytest
+    from pydantic import ValidationError
+    from app.modules.user.schemas import LoginUserRequest, RegisterUserRequest, UserResetPasswordRequest
+
+    # 短密码/纯小写登录入参应放行到 service 层去比对哈希
+    req = LoginUserRequest(email="user@example.com", password="123")
+    assert req.password == "123"
+
+    # 注册与重置仍强制要求 >=8 位 + 大小写 + 数字
+    with pytest.raises(ValidationError):
+        RegisterUserRequest(email="user@example.com", password="password123", username="u1", code="123456")
+    with pytest.raises(ValidationError):
+        UserResetPasswordRequest(password="alllowercase", token="tok")
+    ok_reg = RegisterUserRequest(email="user@example.com", password="Password123", username="u1", code="123456")
+    assert ok_reg.password == "Password123"
