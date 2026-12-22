@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
+  // 高德 JS API Key（构建时注入 web/.env.local 或部署构建变量）；安全密钥走 nginx 代理，不进前端
+  readonly VITE_AMAP_JS_KEY?: string
 }
 
 interface ImportMeta {

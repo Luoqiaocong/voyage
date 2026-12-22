@@ -17,6 +17,7 @@ from app.shared.ratelimit import (
 from app.shared.redis import redis_client
 from app.shared.utils import TransactionMixin
 
+from .amap import enrich_plan
 from .extractor import extract_itinerary_plan
 from .repo import ItineraryRepo
 from .schemas import ItineraryPatch, ItineraryPlan
@@ -189,6 +190,21 @@ class ItineraryService(TransactionMixin):
         }
         merged = {**itinerary.plan, **changes}  # 数据库中 plan 存的是字典
         validated = ItineraryPlan.model_validate(merged)  # 先按规则检查，不合规就报错
+        async with self.transaction_scope():
+            return await self.repo.update(itinerary, plan=validated.model_dump())
+
+    # ---------- 地图坐标懒加载补齐 ----------
+    async def enrich_map(self, itinerary_id: int):
+        """缺坐标时调高德 POI 补齐并写回 plan JSONB；已有坐标不重复调用。
+
+        归属校验由路由层 verify_itinerary_owner 完成；分享页只读，不走这里。
+        未配置高德 Key 时 enrich_plan 抛 503，前端静默降级。
+        """
+        itinerary = await self._get_itinerary_base(itinerary_id)
+        new_plan, filled = await enrich_plan(itinerary.plan or {})
+        if filled == 0:
+            return itinerary
+        validated = ItineraryPlan.model_validate(new_plan)
         async with self.transaction_scope():
             return await self.repo.update(itinerary, plan=validated.model_dump())
 

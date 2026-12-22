@@ -26,6 +26,23 @@
 }
 
 {$DOMAIN} {
+	# ---- 高德 JS API 安全密钥代理 ----
+	# 前端 _AMapSecurityConfig.serviceHost 指向 /_AMapService，
+	# 由入口层 Caddy 拼上 securityJsCode 再转发高德，密钥不进前端代码，
+	# 也不进 web 容器镜像。值从环境变量 AMAP_SECURITY_JS_CODE 注入
+	# （deploy/docker-compose.tls.yml 已透传，服务器 .env 里填）。
+	# 未配置时 jscode 为空、高德请求失败、地图不渲染，不影响站点其他功能。
+	# 注意：handle 必须写在下方 reverse_proxy web:80 之前，
+	# 否则 /_AMapService/* 会被整站反代吞掉。
+	handle /_AMapService/* {
+		uri strip_prefix /_AMapService
+		rewrite * {path}?{query}&jscode={$AMAP_SECURITY_JS_CODE}
+		reverse_proxy https://restapi.amap.com {
+			header_up Host restapi.amap.com
+			header_down Cache-Control "no-store"
+		}
+	}
+
 	# 反代到 web 容器。Caddy 与 web 在同一 compose 网络内，
 	# 可直接用服务名解析——注意这里**不能写 localhost**。
 	reverse_proxy web:80 {

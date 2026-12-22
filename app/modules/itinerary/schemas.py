@@ -144,6 +144,14 @@ class ItineraryActivity(BaseModel):
         description="预订/防坑提示。没有特别提醒的则省略。"
     )
 
+    # ---------- 地图坐标（后端高德 POI 补齐，模型不要填写）----------
+    # 老行程 JSONB 没有这四个字段，全部可选保证兼容；enrich-map 懒加载写回后
+    # 详情页/分享页直接读库渲染地图，不再重复调用高德。
+    lng: Optional[float] = Field(default=None, description="高德 GCJ-02 经度，后端补齐，勿填。")
+    lat: Optional[float] = Field(default=None, description="高德 GCJ-02 纬度，后端补齐，勿填。")
+    address: Optional[str] = Field(default=None, description="高德 POI 正式地址，后端补齐，勿填。")
+    poi_id: Optional[str] = Field(default=None, description="高德 POI id，后端补齐，勿填。")
+
 
 # ============================================================
 # 层级 2：一天

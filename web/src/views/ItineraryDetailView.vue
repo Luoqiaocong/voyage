@@ -3,10 +3,12 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppNavbar from '@/components/AppNavbar.vue'
 import BackToTop from '@/components/BackToTop.vue'
+import ItineraryMap from '@/components/ItineraryMap.vue'
 import SharePanel from '@/components/SharePanel.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import {
   deleteItinerary,
+  enrichItineraryMap,
   exportItineraryCalendar,
   exportItineraryMarkdown,
   getItinerary,
@@ -220,6 +222,14 @@ onMounted(async () => {
     detail.value = await getItinerary(id)
     activeDayNo.value = detail.value.plan.daily_plans?.[0]?.day_no ?? 1
     syncEdit()
+    // 缺坐标时静默补齐（后端写回缓存）；失败不打扰，地图自动不渲染
+    const missing = (detail.value.plan.daily_plans ?? []).some((d) =>
+      (d.activities ?? []).some((a) => a.kind !== 'rest' && (a.lng == null || a.lat == null))
+    )
+    if (missing) {
+      const enriched = await enrichItineraryMap(id)
+      if (enriched) detail.value = enriched
+    }
   } catch (e: any) {
     ui.toast(e?.message ?? '行程加载失败', 'error')
   } finally {
@@ -521,6 +531,9 @@ function cancelEdit() {
           <div v-if="showShare && !editing" class="share-wrap">
             <SharePanel :itinerary-id="id" />
           </div>
+
+          <!-- 高德地图路书：无坐标或未配 Key 时组件自动不渲染 -->
+          <ItineraryMap v-if="!editing" :plan="detail.plan" />
 
           <!-- ==================== 展示态三栏布局：左侧浮动概览 / 中间时间线 / 右侧浮动住宿预算提醒 ==================== -->
           <div v-if="!editing" class="detail-layout">

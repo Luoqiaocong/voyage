@@ -105,6 +105,14 @@ class VoyageConfig(BaseSettings):
     OAUTH_RELAY_URL: str = ""
     OAUTH_RELAY_SECRET: str = ""
 
+    # ---------- 高德地图（可选，未配置则 enrich-map 返回 503）----------
+    # Web 服务 Key：后端调 POI 搜索，只放服务器 .env。
+    AMAP_WEB_SERVICE_KEY: str = ""
+    # JS API 安全密钥：由入口层 Caddy 的 /_AMapService/ 代理拼接
+    # （见 deploy/Caddyfile），不进前端代码；此处仅登记变量名，
+    # 实际值填在服务器 .env 供 Caddy 进程读取。
+    AMAP_SECURITY_JS_CODE: str = ""
+
     # ---------- 跨域 ----------
     # 留空 = 允许所有来源（开发便利）。生产环境应显式列出前端域名。
     # 同源部署（nginx 把 /api 反代到后端）时无需配置此项。

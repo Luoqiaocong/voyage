@@ -18,6 +18,7 @@ import {
 } from '@/api/share'
 import type { ItineraryActivity } from '@/api/itinerary'
 import BackToTop from '@/components/BackToTop.vue'
+import ItineraryMap from '@/components/ItineraryMap.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { useUserStore } from '@/stores/user'
@@ -210,6 +211,9 @@ onMounted(bootstrap)
             </template>
           </div>
         </header>
+
+        <!-- 分享页只读地图：不触发 enrich 写接口，坐标由行程主人打开详情时补齐 -->
+        <ItineraryMap :plan="plan" />
 
         <section class="ov">
           <div class="ov__card">

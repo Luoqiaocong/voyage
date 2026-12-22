@@ -141,6 +141,20 @@ class ItineraryRouter:
             await self.service.patch_itinerary(id, patch_req)
         )
 
+    @router.post(
+        "/{id}/enrich-map",
+        status_code=status.HTTP_200_OK,
+        summary="懒加载补齐地图坐标（高德 POI，结果写回缓存）",
+        dependencies=[Depends(verify_itinerary_owner)],
+    )
+    async def enrich_map(
+        self,
+        id: Annotated[ItineraryId, Path(ge=1, description="行程 ID")],
+    ):
+        return ItineraryDetailResponse.model_validate(
+            await self.service.enrich_map(id)
+        )
+
     # ---------- 删除 ----------
     @router.delete(
         "/{id}",

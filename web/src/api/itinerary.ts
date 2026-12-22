@@ -8,6 +8,11 @@ export interface ItineraryActivity {
   duration_hours: number
   cost: number
   note?: string | null
+  // 地图坐标：后端高德 POI 补齐写回，老行程没有这四个字段
+  lng?: number | null
+  lat?: number | null
+  address?: string | null
+  poi_id?: string | null
 }
 
 export interface ItineraryDay {
@@ -108,6 +113,15 @@ export async function updateItinerary(id: number, plan: ItineraryPlan): Promise<
 
 export async function patchItinerary(id: number, patch: ItineraryPatch): Promise<ItineraryDetail> {
   return http.patch(`/itineraries/${id}`, patch)
+}
+
+/** 懒加载补齐地图坐标：缺坐标时静默触发，结果写回后端缓存。失败不抛给页面。 */
+export async function enrichItineraryMap(id: number): Promise<ItineraryDetail | null> {
+  try {
+    return (await http.post(`/itineraries/${id}/enrich-map`, {}, { timeout: 60000 })) as unknown as ItineraryDetail
+  } catch {
+    return null
+  }
 }
 
 export async function deleteItinerary(id: number): Promise<void> {

@@ -36,6 +36,9 @@ services:
       # 域名与 ACME 邮箱从 .env 读取，避免把域名写死在版本库里
       DOMAIN: ${DOMAIN:?DOMAIN 未设置：请在 .env 中填写你的域名，例如 DOMAIN=voyage.example.com}
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL 未设置：请在 .env 中填写证书通知邮箱}
+      # 高德 JS API 安全密钥：Caddyfile 的 /_AMapService/ 代理拼接用。
+      # 可选，未配置时地图不渲染，不影响站点启动。
+      AMAP_SECURITY_JS_CODE: ${AMAP_SECURITY_JS_CODE:-}
     volumes:
       # Caddyfile 以只读方式挂入：容器不需要写配置
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
