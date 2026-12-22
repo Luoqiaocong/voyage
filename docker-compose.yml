@@ -131,9 +131,13 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        VITE_AMAP_JS_KEY: ${VITE_AMAP_JS_KEY:-}
     image: voyage-web:latest
     container_name: voyage-web
     restart: unless-stopped
+    environment:
+      AMAP_SECURITY_JS_CODE: ${AMAP_SECURITY_JS_CODE:-}
     ports:
       # 只暴露这一个端口。换端口改左侧即可，例如 "8080:80"；
       # 也可以用环境变量覆盖：WEB_PORT=8080 docker compose up -d

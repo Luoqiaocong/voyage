@@ -18,8 +18,11 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-# 同源部署：走相对路径，由下面的 nginx 反代到后端
-ENV VITE_API_BASE_URL=/api/v1
+# 同源部署：走相对路径，由下面的 nginx 反代到后端；
+# 高德 JS API Key 作为构建参数传入，安全密钥则走运行时环境变量不进镜像
+ARG VITE_AMAP_JS_KEY=""
+ENV VITE_API_BASE_URL=/api/v1 \
+    VITE_AMAP_JS_KEY=${VITE_AMAP_JS_KEY}
 RUN npm run build
 
 
@@ -34,10 +37,15 @@ RUN npm run build
 # 生产应跟随 stable。
 FROM nginx:1.30-alpine AS runtime
 
+# 仅替换 AMAP_SECURITY_JS_CODE，避免 envsubst 误碰 nginx 内置变量（$args/$host）
+ENV NGINX_ENVSUBST_FILTER=^AMAP_SECURITY_JS_CODE$
+
 # 用自定义配置替换默认站点（含 SPA 回退与 /api 反代）
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY amap-proxy.inc.template /etc/nginx/templates/amap-proxy.inc.template
 # 预置默认上游指向单实例 backend:8000；蓝绿模式通过挂载覆盖此文件热切流
-RUN printf 'server backend:8000;\n' > /etc/nginx/conf.d/upstream.inc
+RUN printf 'server backend:8000;\n' > /etc/nginx/conf.d/upstream.inc \
+    && touch /etc/nginx/conf.d/amap-proxy.inc
 COPY --from=builder /web/dist /usr/share/nginx/html
 
 EXPOSE 80

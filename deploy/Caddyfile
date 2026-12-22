@@ -34,6 +34,22 @@
 	# 未配置时 jscode 为空、高德请求失败、地图不渲染，不影响站点其他功能。
 	# 注意：handle 必须写在下方 reverse_proxy web:80 之前，
 	# 否则 /_AMapService/* 会被整站反代吞掉。
+	handle /_AMapService/v4/map/styles* {
+		uri strip_prefix /_AMapService
+		rewrite * {path}?{query}&jscode={$AMAP_SECURITY_JS_CODE}
+		reverse_proxy https://webapi.amap.com {
+			header_up Host webapi.amap.com
+			header_down Cache-Control "no-store"
+		}
+	}
+	handle /_AMapService/v3/vectormap* {
+		uri strip_prefix /_AMapService
+		rewrite * {path}?{query}&jscode={$AMAP_SECURITY_JS_CODE}
+		reverse_proxy https://fmap01.amap.com {
+			header_up Host fmap01.amap.com
+			header_down Cache-Control "no-store"
+		}
+	}
 	handle /_AMapService/* {
 		uri strip_prefix /_AMapService
 		rewrite * {path}?{query}&jscode={$AMAP_SECURITY_JS_CODE}

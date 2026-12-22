@@ -108,6 +108,34 @@ function navUrl(p: MapPoint): string {
   return `https://uri.amap.com/navigation?${params.toString()}`
 }
 
+function escHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function openPointInfo(AMap: any, p: MapPoint) {
+  if (!map || !AMap) return
+  const info = new AMap.InfoWindow({
+    content: `<div class="amap-info"><b>${escHtml(p.name)}</b>${
+      p.address ? `<p>${escHtml(p.address)}</p>` : ''
+    }<a href="${navUrl(p)}" target="_blank" rel="noopener">高德导航</a></div>`,
+    offset: new AMap.Pixel(0, -18)
+  })
+  info.open(map, [p.lng, p.lat])
+}
+
+function focusPoint(p: MapPoint) {
+  emit('select', p.key)
+  const AMap = (window as any).AMap
+  if (map && AMap) {
+    map.setZoomAndCenter(15, [p.lng, p.lat], false, 260)
+    openPointInfo(AMap, p)
+  }
+}
+
 async function render() {
   if (!enabled.value || !mapEl.value) return
   try {
@@ -153,11 +181,7 @@ async function render() {
       })
       marker.on('click', () => {
         emit('select', p.key)
-        const info = new AMap.InfoWindow({
-          content: `<div class="amap-info"><b>${p.name}</b>${p.address ? `<p>${p.address}</p>` : ''}<a href="${navUrl(p)}" target="_blank" rel="noopener">高德导航</a></div>`,
-          offset: new AMap.Pixel(0, -18)
-        })
-        info.open(map, [p.lng, p.lat])
+        openPointInfo(AMap, p)
       })
       overlays.push(marker)
     }
@@ -168,7 +192,9 @@ async function render() {
   }
 }
 
-watch([visiblePoints, () => props.activeKey], render)
+// flush: 'post' + 监听 mapEl：老行程异步补齐坐标后 enabled 由 false 变 true，
+// 需等 <div ref="mapEl"> 挂载进 DOM 再初始化地图，避免空框白屏
+watch([visiblePoints, () => props.activeKey, mapEl], render, { flush: 'post' })
 onMounted(render)
 onUnmounted(() => {
   themeObserver?.disconnect()
@@ -201,7 +227,7 @@ onUnmounted(() => {
     <div ref="mapEl" class="imap__canvas"></div>
     <ul class="imap__list">
       <li v-for="p in visiblePoints" :key="p.key">
-        <button type="button" class="imap__item" @click="emit('select', p.key)">
+        <button type="button" class="imap__item" @click="focusPoint(p)">
           <span class="imap__no" :style="{ background: KIND_COLOR[p.kind] ?? '#1d6fe0' }">{{ p.index }}</span>
           <span class="imap__name">{{ p.name }}</span>
         </button>

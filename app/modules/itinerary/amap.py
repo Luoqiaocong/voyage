@@ -160,12 +160,17 @@ async def enrich_plan(plan: dict[str, Any], search: SearchFn | None = None) -> t
             raise HTTPException(status_code=503, detail="高德地图未配置")
         async with httpx.AsyncClient(timeout=10) as client:
             center = await fetch_city_center(client, key, destination)
+            # 高德个人免费版 POI 搜索 QPS 上限为 3，限制并发并平滑节奏防 CUQPS_HAS_EXCEEDED_THE_LIMIT
+            sem = asyncio.Semaphore(2)
 
             async def _search(name: str, dest: str) -> dict | None:
-                try:
-                    return await search_poi(client, key, name, dest, center)
-                except Exception:
-                    return None
+                async with sem:
+                    try:
+                        return await search_poi(client, key, name, dest, center)
+                    except Exception:
+                        return None
+                    finally:
+                        await asyncio.sleep(0.38)
 
             results = await asyncio.gather(
                 *[_search(str(t.get("name") or ""), destination) for t in targets]
