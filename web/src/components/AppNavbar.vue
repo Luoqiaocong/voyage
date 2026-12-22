@@ -183,7 +183,6 @@ onUnmounted(() => {
           :to="l.to"
           @click="close"
         >
-          <TravelIcon :name="l.icon" :size="15" />
           {{ l.label }}
         </RouterLink>
       </nav>
@@ -226,11 +225,6 @@ onUnmounted(() => {
               <span v-else class="usermenu__avatar usermenu__avatar--initial">
                 {{ initial }}
               </span>
-              <TravelIcon
-                name="chevron-down"
-                :size="14"
-                class="usermenu__caret"
-              />
             </button>
 
             <Transition name="um">
@@ -428,134 +422,90 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* ==================== 悬浮胶囊导航栏（仅导航栏样式） ==================== */
 .nav {
   position: sticky;
   top: 0;
   z-index: 60;
-  background: var(--nav-bg);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
-  transition: box-shadow 0.3s, border-color 0.3s, background-color var(--t);
+  height: var(--nav-h);
+  padding: 6px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: transparent;
+  pointer-events: none;
 }
-:root[data-theme='dark'] .nav {
-  border-bottom-color: rgba(255, 255, 255, 0.07);
-}
-.nav--scrolled {
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
-  border-bottom-color: var(--hairline);
-}
-:root[data-theme='dark'] .nav--scrolled { box-shadow: 0 6px 24px rgba(2, 8, 23, 0.5); }
-
-/* 仅首页首屏沉浸透明顶栏：scrollY > 24 立即回归正常磨砂底，绝不出现白字压浅底 */
 .nav--home {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
+  height: auto;
+  padding: 14px 18px 0;
 }
-.nav--over-hero {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-bottom-color: transparent;
-  box-shadow: none;
-}
-.nav--over-hero .brand__text {
-  color: #ffffff;
-  text-shadow: 0 1px 8px rgba(8, 20, 38, 0.36);
-}
-.nav--over-hero .brand__text em { color: #7dd3fc; }
-.nav--over-hero .brand:hover { background: rgba(255, 255, 255, 0.14); }
-.nav--over-hero .brand:hover .brand__text { color: #ffffff; }
-.nav--over-hero .nav__links a {
-  color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 1px 6px rgba(8, 20, 38, 0.3);
-}
-.nav--over-hero .nav__links a:hover,
-.nav--over-hero .nav__links a.router-link-active {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.18);
-}
-.nav--over-hero :deep(.theme-btn) {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.26);
-}
-.nav--over-hero :deep(.theme-btn:hover) {
-  background: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
-}
-.nav--over-hero .usermenu__btn,
-.nav--over-hero .nav__toggle {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
-}
-.nav--over-hero .nav__toggle span { background: #ffffff; }
 
 .nav__inner {
-  max-width: 1120px;
+  pointer-events: auto;
+  width: 100%;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 0 24px;
-  height: var(--nav-h);
-  display: flex;
+  padding: 0 12px 0 20px;
+  height: 54px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 4px 20px rgba(15, 23, 42, 0.06),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 32px;
+  gap: 16px;
+  transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+.nav--scrolled .nav__inner {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 8px 28px rgba(15, 23, 42, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.05);
+}
+:root[data-theme='dark'] .nav__inner {
+  background: rgba(18, 22, 33, 0.86);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+}
+:root[data-theme='dark'] .nav--scrolled .nav__inner {
+  background: rgba(18, 22, 33, 0.94);
 }
 
-/*
- * 品牌区：整体作为一个可点单元，**始终可点击回首页**（通用习惯）。
- *
- * 悬停反馈做了三层，都是「明显但不喧哗」的处理：
- *   1. 图标轻微上浮 + 投影加深（原有）
- *   2. 文字**转为主题色** —— 只靠图标 1px 上浮太含蓄，几乎看不出；
- *      颜色变化是最容易被注意到的反馈
- *   3. 文字下方滑出一条下划线 —— 明确「这是链接」，
- *      与主导航项的指示线用同一套语言
- * 不给整个标识加位移：文字与图标一起动会显得晃。
- */
+/* 左侧品牌标识 */
 .brand {
+  grid-column: 1;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 9px;
   flex-shrink: 0;
-  padding: 5px 10px 5px 5px;
-  margin-left: -5px;
-  border-radius: 12px;
-  transition: background-color 0.2s ease;
+  padding: 4px 8px 4px 2px;
+  border-radius: 999px;
+  transition: opacity 0.18s ease;
 }
-.brand:hover { background: rgba(37, 99, 235, 0.08); }
+.brand:hover { opacity: 0.86; }
 .brand:focus-visible {
   outline: 2px solid var(--prim);
   outline-offset: 2px;
 }
 
-/* Logo 容器：白底圆角方块 + 细边框。
-   图标本身是完整方形图（自带底色），容器再叠渐变会变成两层底色打架，
-   故改为中性白底；浅色系界面里也更干净。 */
 .brand__mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  /* 极轻的投影：让白底图标从半透明导航栏背景上「浮」起来一点，
-     否则两者亮度接近会糊在一起 */
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   overflow: hidden;
   flex-shrink: 0;
-  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.22s ease;
-}
-.brand:hover .brand__mark {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.16);
-}
-@media (prefers-reduced-motion: reduce) {
-  .brand__mark { transition: none; }
-  .brand:hover .brand__mark { transform: none; }
 }
 .brand__mark img {
   width: 100%;
@@ -565,182 +515,109 @@ onUnmounted(() => {
 }
 
 .brand__text {
-  position: relative;
-  font-family: var(--font-display);
-  font-size: 1.06rem;
-  font-weight: 800;
-  /* 字距收紧一点，让「Voyage AI」读起来像一个整体标识而非两个词 */
-  letter-spacing: -0.022em;
+  font-family: Georgia, 'Times New Roman', var(--font-display), serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text);
-  transition: color 0.2s ease;
 }
-/* 「AI」始终是主题色，作为标识的一部分；悬停时整串文字转主题色 */
-.brand__text em { font-style: normal; color: var(--prim); }
-
-/* 悬停：文字转主题色 */
-.brand:hover .brand__text { color: var(--prim); }
-
-/*
- * 悬停：文字下划线由中间向两侧展开。
- * 只画在文字宽度内（不是整个品牌区），所以看起来是「这个名字被高亮」，
- * 而不是「整块按钮被框住」。
- */
-.brand__text::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -3px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--grad);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.brand:hover .brand__text::after {
-  opacity: 1;
-  transform: scaleX(1);
-}
-/* 键盘用户同样要看到反馈：聚焦时也显示下划线 */
-.brand:focus-visible .brand__text::after {
-  opacity: 1;
-  transform: scaleX(1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .brand__text,
-  .brand__text::after { transition: none; }
-  .brand__text::after { transform: none; }
+.brand__text em {
+  font-style: normal;
+  color: inherit;
 }
 
-/*
- * 导航项：胶囊背景 + 底部指示线，双重标记当前页。
- *
- * 为什么加胶囊而不只留底线：底线很细，扫视时容易漏掉；胶囊把「当前在哪」
- * 变成一块可辨识的色块，一眼可定位。两者叠加而不取其一——胶囊给区域感，
- * 底线给精确指向，且底线在胶囊底色上仍清晰（用主题色而非灰色）。
- *
- * 内边距由 4px 0 提到 7px 14px 是让胶囊有形状；同时间距由 28px 收到 6px：
- * 视觉间隔改由内边距承担，整体占宽反而更紧凑，而每项的可点区域明显变大。
- */
-.nav__links { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; }
+/* 中央导航项：纯文字 + 柔蓝选中胶囊 */
+.nav__links {
+  grid-column: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+}
 
 .nav__links a {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border-radius: 10px;
+  justify-content: center;
+  padding: 7px 22px;
+  border-radius: 999px;
   color: var(--text2);
+  font-weight: 500;
   transition: color 0.18s ease, background-color 0.18s ease;
 }
-.nav__links a :deep(svg) { opacity: 0.68; transition: opacity 0.18s ease; }
-.nav__links a:hover :deep(svg),
-.nav__links a.router-link-active :deep(svg) { opacity: 1; }
-
-/* 指示线贴在胶囊下沿内侧，使用沉稳纯色主蓝 */
-.nav__links a::after {
-  content: '';
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 3px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--prim);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition: opacity 0.22s ease, transform 0.22s ease;
-}
-
-/*
- * 悬停用主题色淡染，而不是 --panel2。
- * 原因：导航栏背景是半透明的 --nav-bg（rgba(247,249,252,0.82)），
- * 而 --panel2 是 #f5f8fc —— 两者亮度几乎相同，用后者做悬停会看不出变化。
- * 主题色淡染在深浅两个主题下都能与底色拉开差距，且暗示了「可点」。
- */
 .nav__links a:hover {
   color: var(--text);
   background: rgba(37, 99, 235, 0.06);
 }
-.nav__links a:hover::after { opacity: 0.32; transform: scaleX(1); }
-
 .nav__links a.router-link-active {
-  color: var(--prim);
-  font-weight: 650;
-  background: var(--primary-soft);
+  color: #1d4ed8;
+  font-weight: 600;
+  background: rgba(59, 130, 246, 0.12);
 }
-.nav__links a.router-link-active::after { opacity: 1; transform: scaleX(1); }
-
-/* 原先此处有一组 .nav__links a.nav__admin 规则，用于把「管理台」弱化一档
-   （字号更小、颜色更淡、不给当前页高亮）。该入口已移到右侧账号菜单，
-   规则一并删除，避免留下无引用的样式。 */
-
-@media (prefers-reduced-motion: reduce) {
-  .nav__links a,
-  .nav__links a::after { transition: none; }
+:root[data-theme='dark'] .nav__links a.router-link-active {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.22);
 }
 
-.nav__actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+/* 右侧操作区：主题胶囊 + 纯圆形头像 */
+.nav__actions {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
 
-/* ============================================================
-   账号菜单
-   ------------------------------------------------------------
-   设计思路：把它当成一张**小卡片**而不是一串菜单项。
-   三层结构，逐层降低视觉权重：
-     1. 信息区  —— 浅底 + 40px 头像 + 昵称/邮箱 + 角色标识
-                    回答「我现在是谁」，也是这张卡片的「封面」
-     2. 操作区  —— 个人资料 / 管理台，图标放进圆形浅底容器
-     3. 危险区  —— 退出登录，分割线隔开，默认中性、悬停才转警示色
-   动效克制：只做 4px 位移 + 淡入，不做缩放（缩放像「弹」出来，廉价感）。
-   ============================================================ */
 .usermenu { position: relative; }
 
 .usermenu__btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px 3px 3px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 50%;
   background: var(--panel);
-  transition: border-color 0.18s, background-color 0.18s, box-shadow 0.18s;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+:root[data-theme='dark'] .usermenu__btn {
+  border-color: rgba(255, 255, 255, 0.2);
 }
 .usermenu__btn:hover,
 .usermenu__btn.is-open {
-  border-color: var(--blue-200);
-  background: var(--blue-50);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.10);
+  transform: scale(1.04);
+  border-color: var(--prim);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.2);
 }
 .usermenu__btn:focus-visible { outline: 2px solid var(--prim); outline-offset: 2px; }
 
 .usermenu__avatar {
-  width: 28px;
-  height: 28px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
   display: block;
   background: var(--surface-soft);
-  /* 头像加一圈描边：浅色底上能看出边界，不会糊进背景 */
-  box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06);
 }
-/* 无头像时用首字母兜底，避免入口是个空白圆 */
 .usermenu__avatar--initial {
   display: grid;
   place-items: center;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--prim);
   background: linear-gradient(135deg, #dbeafe, #eff6ff);
 }
-
-/* 下拉指示：改用描边图标而不是 CSS 三角形 —— 三角在圆角按钮里显得糙 */
 .usermenu__caret {
   color: var(--text3);
   transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.usermenu__btn.is-open .usermenu__caret { transform: rotate(180deg); }
+.usermenu__caret.is-open { transform: rotate(180deg); }
 
 .usermenu__panel {
   position: absolute;
@@ -944,9 +821,15 @@ onUnmounted(() => {
 
 .nav__mobile {
   display: none;
-  border-top: 1px solid var(--hairline);
-  padding: 10px 24px 18px;
-  background: var(--bg);
+  pointer-events: auto;
+  width: 100%;
+  max-width: 1060px;
+  margin: 8px auto 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 12px 22px 18px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
 }
 
 /*
@@ -1024,9 +907,10 @@ onUnmounted(() => {
 .nav__mobile-menu .usermenu__item--danger:hover > :deep(svg:first-child) { color: var(--danger); }
 
 @media (max-width: 860px) {
+  .nav__inner { grid-template-columns: 1fr auto; padding: 0 10px 0 16px; }
   .nav__links { display: none; }
   .nav__actions { display: none; }
-  .nav__toggle { display: flex; }
+  .nav__toggle { grid-column: 2; justify-self: end; display: flex; border-radius: 999px; width: 38px; height: 38px; }
   .nav__mobile { display: block; }
 }
 </style>
