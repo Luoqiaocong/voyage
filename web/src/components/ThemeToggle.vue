@@ -38,8 +38,8 @@ const { isDark, toggleTheme } = useTheme()
   height: 34px;
   padding: 2px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid var(--pill-border, rgba(15, 23, 42, 0.12));
+  background: var(--pill-track, rgba(255, 255, 255, 0.28));
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
   cursor: pointer;
   flex-shrink: 0;
@@ -109,7 +109,7 @@ const { isDark, toggleTheme } = useTheme()
   height: 15px;
 }
 .theme-pill.is-dark .theme-pill__slot--sun {
-  color: rgba(226, 232, 240, 0.68);
+  color: rgba(226, 232, 240, 0.72);
   transform: rotate(-28deg) scale(0.88);
 }
 
@@ -117,30 +117,13 @@ const { isDark, toggleTheme } = useTheme()
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  border: 2.2px solid rgba(30, 41, 59, 0.52);
+  border: 2.2px solid var(--pill-ring, rgba(30, 41, 59, 0.55));
   transition: border-color 0.26s ease, transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
   transform: scale(0.92);
 }
 .theme-pill.is-dark .theme-pill__ring {
   border-color: #ffffff;
   transform: scale(1);
-}
-
-/* 首页/实景图上方浅透玻璃：让轨道与未激活图标在深色天空上依然清晰 */
-:global(.nav--scenic) .theme-pill {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.32);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
-}
-:global(.nav--scenic) .theme-pill:not(.is-dark) .theme-pill__ring {
-  border-color: rgba(255, 255, 255, 0.78);
-}
-
-/* 深色主题：浅磨砂轨道衬托深邃黑曜滑块 + 纯白圆环 */
-:root[data-theme='dark'] .theme-pill {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

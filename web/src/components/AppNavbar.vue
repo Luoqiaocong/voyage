@@ -591,7 +591,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* ==================== 全站悬浮液态玻璃胶囊 + 灵动岛导航栏 ==================== */
+/* ==================== 全站悬浮空气感半透明胶囊 + 灵动岛导航栏 ==================== */
 .nav {
   position: fixed;
   top: 0;
@@ -604,6 +604,9 @@ onUnmounted(() => {
   align-items: center;
   background: transparent;
   pointer-events: none;
+  --pill-track: rgba(15, 23, 42, 0.06);
+  --pill-border: rgba(15, 23, 42, 0.1);
+  --pill-ring: rgba(30, 41, 59, 0.55);
   transition: padding-top 0.38s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .nav--island {
@@ -618,16 +621,12 @@ onUnmounted(() => {
   padding: 0 12px 0 20px;
   height: 54px;
   border-radius: 999px;
-  /* 液态玻璃：极薄通透基底 + 强毛玻璃 + 镜面高光描边 */
-  background: rgba(255, 255, 255, 0.24);
-  -webkit-backdrop-filter: blur(22px) saturate(190%);
-  backdrop-filter: blur(22px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.48);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    0 0 0 1px rgba(15, 23, 42, 0.05),
-    0 8px 28px rgba(15, 23, 42, 0.08);
+  /* 空气感半透明：仅柔和 blur，不加 saturate 避免背景偏色变实心蓝 */
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -641,60 +640,64 @@ onUnmounted(() => {
     border-color 0.28s ease;
 }
 .nav--scrolled .nav__inner {
-  background: rgba(255, 255, 255, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 0 0 1px rgba(15, 23, 42, 0.06),
-    0 10px 30px rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.56);
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
 }
 
-/* 深景实景图（首页 Hero / 行程详情 Hero / 个人资料横幅）：超清透液态玻璃 + 亮白文字 */
+/* 深景实景图（首页 Hero / 行程详情 Hero / 个人资料横幅）：几乎无底色的空气感真透明 */
+.nav--scenic {
+  --pill-track: rgba(255, 255, 255, 0.1);
+  --pill-border: rgba(255, 255, 255, 0.22);
+  --pill-ring: rgba(255, 255, 255, 0.85);
+}
 .nav--scenic .nav__inner {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.26);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 10px 32px rgba(8, 15, 32, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 .nav--scenic .brand__text {
   color: rgba(255, 255, 255, 0.96);
-  text-shadow: 0 1px 6px rgba(8, 15, 32, 0.24);
+  text-shadow: 0 1px 4px rgba(8, 15, 32, 0.2);
 }
 .nav--scenic .nav__links a {
-  color: rgba(255, 255, 255, 0.84);
+  color: rgba(255, 255, 255, 0.78);
 }
 .nav--scenic .nav__links a:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
 }
 .nav--scenic .nav__links a.router-link-active {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 .nav--scenic .nav__toggle {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 .nav--scenic .nav__island-label {
-  color: rgba(255, 255, 255, 0.95);
+  color: rgba(255, 255, 255, 0.94);
 }
 
+:root[data-theme='dark'] .nav {
+  --pill-track: rgba(255, 255, 255, 0.1);
+  --pill-border: rgba(255, 255, 255, 0.16);
+  --pill-ring: #ffffff;
+}
 :root[data-theme='dark'] .nav__inner {
-  background: rgba(15, 23, 42, 0.24);
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 32px rgba(0, 0, 0, 0.32);
+  background: rgba(15, 23, 42, 0.3);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
 }
 :root[data-theme='dark'] .nav--scrolled .nav__inner {
-  background: rgba(15, 23, 42, 0.36);
+  background: rgba(15, 23, 42, 0.44);
 }
 :root[data-theme='dark'] .nav--scenic .nav__inner {
-  background: rgba(15, 23, 42, 0.2);
-  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 /* ==================== 苹果灵动岛收起态 ==================== */
@@ -710,10 +713,11 @@ onUnmounted(() => {
 }
 .nav--island .nav__inner:hover {
   max-width: 152px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 0 0 1px rgba(37, 99, 235, 0.18),
-    0 10px 28px rgba(15, 23, 42, 0.14);
+  border-color: rgba(37, 99, 235, 0.22);
+  box-shadow: 0 6px 22px rgba(15, 23, 42, 0.1);
+}
+.nav--scenic.nav--island .nav__inner:hover {
+  border-color: rgba(255, 255, 255, 0.28);
 }
 .nav__island-pill {
   width: 100%;
