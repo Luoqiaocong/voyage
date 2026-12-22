@@ -614,9 +614,6 @@ onMounted(load)
   transform: translateY(-2px);
   border-color: var(--adm-border-strong, var(--border));
 }
-.statcard--primary {
-  border-top: 2px solid var(--adm-brand, var(--primary));
-}
 .statcard__top {
   display: flex;
   align-items: center;

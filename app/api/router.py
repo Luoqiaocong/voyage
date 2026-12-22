@@ -1,5 +1,5 @@
 """API 路由汇总：所有业务模块的 router 在这里聚合，main.py 只挂一个。"""
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.core.route import UnifiedRoute
 from app.modules.admin.router import router as admin_router
@@ -13,6 +13,7 @@ from app.modules.itinerary.share_router import (
 )
 from app.modules.memory.router import router as memory_router
 from app.modules.user.router import router as user_router
+from app.shared.ip_location import extract_client_ip, resolve_city_by_ip
 from app.shared.runtime_config import get_ai_public_status
 
 API_V1_STR = "/api/v1"
@@ -36,6 +37,14 @@ async def public_ai_status():
         "active_provider_name": status["active_provider_name"],
         "active_model": status["active_model"],
     }
+
+
+@system_public_router.get("/client-city", summary="基于高德 IP 定位识别访客参考出发城市（公开）")
+async def public_client_city(request: Request):
+    """返回基于访客 IP 估算的国内城市名（如「杭州」），识别不到或海外 IP 返回 null。"""
+    ip = extract_client_ip(request)
+    city = await resolve_city_by_ip(ip)
+    return {"city": city}
 
 
 api_router = APIRouter()

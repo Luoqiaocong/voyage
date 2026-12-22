@@ -7,6 +7,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from .date_context import inject_current_date
 from .llm import TaskKind, get_task_llm
+from .location_context import inject_departure_city
 from .memory_context import inject_memory
 from .middleware import CUSTOM_MIDDLEWARE
 from .tools import (
@@ -36,7 +37,7 @@ AGENT_TOOLS = [
 #   · inject_current_date 后执行，它看到的是「已含记忆」的 system message，
 #     再把日期接在其后。若反过来，日期段会夹在提示词与记忆之间。
 # 二者都按请求上下文取值，故 agent 实例可全局复用、无需按用户重建。
-AGENT_MIDDLEWARE = [*CUSTOM_MIDDLEWARE, inject_memory, inject_current_date]
+AGENT_MIDDLEWARE = [*CUSTOM_MIDDLEWARE, inject_memory, inject_current_date, inject_departure_city]
 
 if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph

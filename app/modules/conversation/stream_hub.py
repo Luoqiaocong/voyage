@@ -21,7 +21,9 @@ import secrets
 import time
 from typing import AsyncGenerator
 
+from app.core.ai.location_context import use_departure_city
 from app.shared.db import AsyncSessionLocal
+from app.shared.ip_location import resolve_city_by_ip
 from app.shared.redis import redis_client
 from app.shared.utils import log
 
@@ -70,7 +72,12 @@ class ConversationStreamHub:
         }
 
     async def start_generation(
-        self, conversation_id: str, user_id: int, message: str
+        self,
+        conversation_id: str,
+        user_id: int,
+        message: str,
+        *,
+        client_ip: str | None = None,
     ) -> str:
         """启动一次解耦的后台生成；若该会话已在运行中则直接复用当前 run_id（防并发重发）。"""
         r = redis_client.get_client()
@@ -95,7 +102,7 @@ class ConversationStreamHub:
         await pipe.execute()
 
         task = asyncio.create_task(
-            self._run_background(conversation_id, user_id, message, run_id),
+            self._run_background(conversation_id, user_id, message, run_id, client_ip=client_ip),
             name=f"conv-stream-{conversation_id}",
         )
         self._tasks[conversation_id] = task
@@ -131,22 +138,30 @@ class ConversationStreamHub:
         await pipe.execute()
 
     async def _run_background(
-        self, conversation_id: str, user_id: int, message: str, run_id: str
+        self,
+        conversation_id: str,
+        user_id: int,
+        message: str,
+        run_id: str,
+        *,
+        client_ip: str | None = None,
     ) -> None:
         """独立后台协程：自建 DB 会话跑完生成、标题写入与记忆提炼。"""
         r = redis_client.get_client()
         try:
-            async with AsyncSessionLocal() as db:
-                service = ConversationService(
-                    gateway=ConversationGateway(db=db),
-                    repo=ConversationRepo(db=db),
-                    db=db,
-                )
-                async for chunk in service.send_message(message, conversation_id, user_id):
-                    # 跨实例取消检查（兼容蓝绿切换或任意节点收到 cancel）
-                    if await r.exists(_cancel_key(conversation_id)):
-                        raise asyncio.CancelledError()
-                    await self._push_event(conversation_id, chunk)
+            departure_city = await resolve_city_by_ip(client_ip)
+            with use_departure_city(departure_city):
+                async with AsyncSessionLocal() as db:
+                    service = ConversationService(
+                        gateway=ConversationGateway(db=db),
+                        repo=ConversationRepo(db=db),
+                        db=db,
+                    )
+                    async for chunk in service.send_message(message, conversation_id, user_id):
+                        # 跨实例取消检查（兼容蓝绿切换或任意节点收到 cancel）
+                        if await r.exists(_cancel_key(conversation_id)):
+                            raise asyncio.CancelledError()
+                        await self._push_event(conversation_id, chunk)
             await self._finish_run(conversation_id, "done")
         except asyncio.CancelledError:
             log.info(f"[stream_hub] cancelled conv={conversation_id} run={run_id}")

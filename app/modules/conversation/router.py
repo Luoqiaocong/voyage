@@ -1,6 +1,6 @@
 import json
 from typing import Annotated, AsyncGenerator
-from fastapi import APIRouter, Body, Depends, Path, Query
+from fastapi import APIRouter, Body, Depends, Path, Query, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi_utils.cbv import cbv
 from starlette import status
@@ -8,6 +8,7 @@ from starlette import status
 from app.core.ai.llm import ensure_ai_available
 from app.core.route import UnifiedRoute
 from app.shared.annotations import ConversationId
+from app.shared.ip_location import extract_client_ip
 from app.modules.user.dependencies import get_current_user
 from app.shared.db.models import User
 from .schemas import (
@@ -95,8 +96,12 @@ class ConversationRouter:
         self,
         id: Annotated[ConversationId, Path()],
         req: ConversationMessageRequest,
+        request: Request,
     ) -> AsyncGenerator[ServerSentEvent, None]:
-        await stream_hub.start_generation(id, self.current_user.id, req.message)
+        client_ip = extract_client_ip(request)
+        await stream_hub.start_generation(
+            id, self.current_user.id, req.message, client_ip=client_ip
+        )
         async for chunk in stream_hub.subscribe(id):
             if chunk.get("type") == "done":
                 yield ServerSentEvent(raw_data="[DONE]", event="done")

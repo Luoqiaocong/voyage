@@ -22,7 +22,7 @@ import {
   type Conversation,
   type MessagesPage
 } from '@/api/conversation'
-import { getAiStatus, type AiPublicStatus } from '@/api/system'
+import { getAiStatus, getClientCity, type AiPublicStatus } from '@/api/system'
 import { useUiStore } from '@/stores/ui'
 import { useChatAutoScroll } from '@/composables/useChatAutoScroll'
 import { useItineraryExtract } from '@/composables/useItineraryExtract'
@@ -60,6 +60,8 @@ const aiStatus = ref<AiPublicStatus>({
   message: ''
 })
 const aiAvailable = computed(() => aiStatus.value.available)
+/** 基于高德 IP 识别到的参考出发城市（如「杭州」），用于智能生成默认示例提问 */
+const clientCity = ref<string | null>(null)
 
 const activeConversation = computed(
   () => conversations.value.find((c) => c.id === activeId.value) ?? null
@@ -894,6 +896,7 @@ const EMPTY_GUIDES = [
  * 而不是永远那三条通用示例。判断逻辑全在本地（utils/quickSuggest），
  * 不额外请求模型 —— 建议必须与对话同时出现，等一次请求会闪一下才出。
  */
+/** 默认快捷示例：无上下文可依据时使用；识别到当前城市后自动换成本地出发 */
 const quickPrompts = computed(() => {
   // 只用当前会话的消息做判断：别的会话聊过什么与本轮无关
   const text = messages.value.map((m) => m.content).join('\n')
@@ -906,6 +909,16 @@ const quickPrompts = computed(() => {
    */
   if (messages.value.length) {
     return ['预算大概需要多少？', '能不能再紧凑一点？', '有哪些必吃的本地菜？']
+  }
+  const from = clientCity.value
+  if (from) {
+    const dest = from.includes('北京') ? '杭州' : '北京'
+    const weatherCity = from.includes('成都') ? '厦门' : '成都'
+    return [
+      `帮我规划${from}到${dest}的 3 天行程`,
+      `这周末去${weatherCity}穿什么？`,
+      `查一下明天${from}到${dest}的高铁`
+    ]
   }
   return QUICK_PROMPTS
 })
@@ -994,10 +1007,15 @@ onMounted(async () => {
   // 全局 Esc：关闭窄屏抽屉（见 onGlobalKeydown 的说明）
   window.addEventListener('keydown', onGlobalKeydown)
 
-  // 拉取 AI 服务状态（失败默认放行，避免网络抖动误拦对话）
+  // 拉取 AI 服务状态与访客参考出发城市（失败均静默降级，不阻塞页面）
   void getAiStatus()
     .then((st) => {
       aiStatus.value = st
+    })
+    .catch(() => {})
+  void getClientCity()
+    .then((city) => {
+      if (city) clientCity.value = city
     })
     .catch(() => {})
 
