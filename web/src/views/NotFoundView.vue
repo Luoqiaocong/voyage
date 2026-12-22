@@ -48,7 +48,7 @@ import TravelIcon from '@/components/TravelIcon.vue'
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding-top: 64px;
+  padding-top: calc(var(--nav-h) + 40px);
   padding-bottom: 64px;
 }
 .nf__code {

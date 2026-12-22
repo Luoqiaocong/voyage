@@ -592,7 +592,7 @@ async function handleRegister() {
   flex: 1;
   display: grid;
   place-items: center;
-  padding: 56px 20px 80px;
+  padding: calc(var(--nav-h) + 32px) 20px 80px;
 }
 
 .auth__center {

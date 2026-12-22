@@ -12,14 +12,99 @@ const user = useUserStore()
 const route = useRoute()
 const open = ref(false)
 const scrolled = ref(false)
+const scrollY = ref(0)
 
 /** 首页与对话页本身已有明确主 CTA，顶栏不再放重复的「进入规划」主按钮，避免同屏双主按钮打架 */
 const showTopPlanCta = computed(() => route.path === '/itineraries')
 
-/** 仅首页首屏（未滚动且未开移动抽屉）采用沉浸式透明顶栏，滚动超过 24px 立刻切为实底磨砂，避免白字压浅底 */
 const isHome = computed(() => route.path === '/')
+const isItineraryDetail = computed(() => route.path.startsWith('/itineraries/'))
+const isProfile = computed(() => route.path === '/profile')
 const isAuthPage = computed(() => route.path === '/login' || route.path === '/forgot')
-const navOverHero = computed(() => isHome.value && !scrolled.value && !open.value)
+
+/**
+ * 顶部有深色实景大图/横幅的页面（首页 Hero、行程详情 Hero、个人资料洱海横幅）：
+ * 未滚出实景区域前启用「深景通透模式」（极薄液态玻璃 + 亮白字），让风景真正在玻璃后透出来。
+ */
+const overScenicHero = computed(() => {
+  if (open.value) return false
+  if (isHome.value) return scrollY.value < 220
+  if (isItineraryDetail.value) return scrollY.value < 150
+  if (isProfile.value) return scrollY.value < 120
+  return false
+})
+
+/**
+ * 灵动岛自动收起模式：仅在对话页 (/chat) 与行程页 (/itineraries*) 启用，
+ * 进入短暂展示后自动缩为顶部居中的灵动岛胶囊，悬停或点击丝滑展开，不抢内容视野。
+ */
+const isIslandRoute = computed(
+  () => route.path === '/chat' || route.path === '/itineraries' || isItineraryDetail.value
+)
+const islandCollapsed = ref(false)
+const navShellRef = ref<HTMLElement | null>(null)
+const navHovered = ref(false)
+const navFocused = ref(false)
+let islandTimer: number | null = null
+
+const islandLabel = computed(() => {
+  if (route.path === '/chat') return '规划'
+  if (isItineraryDetail.value) return '行程详情'
+  if (route.path === '/itineraries') return '行程'
+  return 'Voyage'
+})
+
+function clearIslandTimer() {
+  if (islandTimer !== null) {
+    window.clearTimeout(islandTimer)
+    islandTimer = null
+  }
+}
+
+function scheduleIslandCollapse(delayMs = 2200) {
+  clearIslandTimer()
+  if (!isIslandRoute.value) {
+    islandCollapsed.value = false
+    return
+  }
+  islandTimer = window.setTimeout(() => {
+    islandTimer = null
+    if (isIslandRoute.value && !navHovered.value && !navFocused.value && !menuOpen.value && !open.value) {
+      islandCollapsed.value = true
+    }
+  }, delayMs)
+}
+
+function expandIsland() {
+  clearIslandTimer()
+  islandCollapsed.value = false
+}
+
+function onShellEnter() {
+  navHovered.value = true
+  if (isIslandRoute.value) expandIsland()
+}
+
+function onShellLeave() {
+  navHovered.value = false
+  if (isIslandRoute.value && !menuOpen.value && !open.value && !navFocused.value) {
+    scheduleIslandCollapse(1000)
+  }
+}
+
+function onShellFocusIn() {
+  navFocused.value = true
+  if (isIslandRoute.value) expandIsland()
+}
+
+function onShellFocusOut(e: FocusEvent) {
+  const next = e.relatedTarget as Node | null
+  if (navShellRef.value && next && navShellRef.value.contains(next)) return
+  navFocused.value = false
+  if (isIslandRoute.value && !navHovered.value && !menuOpen.value && !open.value) {
+    scheduleIslandCollapse(900)
+  }
+}
 
 /**
  * 导航项配置。
@@ -110,16 +195,33 @@ function closeMenu() {
   menuOpen.value = false
 }
 
-/** 点击菜单外部收起。只在展开时挂监听，避免每次页面点击都走判断 */
+/** 点击导航/菜单外部：关闭账号菜单；在灵动岛页面若已展开也顺手收回灵动岛 */
 function onDocClick(e: MouseEvent) {
-  if (!menuOpen.value) return
-  const el = menuWrap.value
-  if (el && !el.contains(e.target as Node)) menuOpen.value = false
+  const target = e.target as Node
+  if (menuOpen.value) {
+    const el = menuWrap.value
+    if (el && !el.contains(target)) menuOpen.value = false
+  }
+  if (isIslandRoute.value && !islandCollapsed.value && !open.value) {
+    const shell = navShellRef.value
+    if (shell && !shell.contains(target)) {
+      navHovered.value = false
+      clearIslandTimer()
+      islandCollapsed.value = true
+    }
+  }
 }
 
 /** Esc 收起：键盘用户需要退路，不能只靠点空白 */
 function onDocKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && menuOpen.value) menuOpen.value = false
+  if (e.key === 'Escape') {
+    if (menuOpen.value) menuOpen.value = false
+    else if (open.value) open.value = false
+    else if (isIslandRoute.value && !islandCollapsed.value) {
+      clearIslandTimer()
+      islandCollapsed.value = true
+    }
+  }
 }
 
 const { doLogout } = useLogout()
@@ -129,14 +231,53 @@ function close() {
 }
 
 function onScroll() {
+  scrollY.value = window.scrollY
   scrolled.value = window.scrollY > 24
+  if (
+    isIslandRoute.value &&
+    !islandCollapsed.value &&
+    window.scrollY > 36 &&
+    !navHovered.value &&
+    !menuOpen.value &&
+    !open.value
+  ) {
+    clearIslandTimer()
+    islandCollapsed.value = true
+  }
 }
+
+watch(
+  () => route.path,
+  () => {
+    open.value = false
+    menuOpen.value = false
+    scrollY.value = window.scrollY
+    scrolled.value = window.scrollY > 24
+    if (isIslandRoute.value) {
+      islandCollapsed.value = false
+      scheduleIslandCollapse(2400)
+    } else {
+      clearIslandTimer()
+      islandCollapsed.value = false
+    }
+  },
+  { immediate: true }
+)
+
+watch([menuOpen, open], ([m, o]) => {
+  if (m || o) {
+    clearIslandTimer()
+    islandCollapsed.value = false
+  } else if (isIslandRoute.value && !navHovered.value && !navFocused.value) {
+    scheduleIslandCollapse(900)
+  }
+})
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
 
-  // 账号菜单的「点击外部收起 / Esc 收起」
+  // 账号菜单与灵动岛的「点击外部收起 / Esc 收起」
   document.addEventListener('pointerdown', onDocClick)
   document.addEventListener('keydown', onDocKey)
 
@@ -148,6 +289,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearIslandTimer()
   window.removeEventListener('scroll', onScroll)
   document.removeEventListener('pointerdown', onDocClick)
   document.removeEventListener('keydown', onDocKey)
@@ -161,153 +303,180 @@ onUnmounted(() => {
       'nav--scrolled': scrolled,
       'nav--open': open,
       'nav--home': isHome,
-      'nav--over-hero': navOverHero
+      'nav--scenic': overScenicHero,
+      'nav--island': isIslandRoute && islandCollapsed
     }"
   >
-    <div class="nav__inner">
-      <RouterLink to="/" class="brand" @click="close">
-        <span class="brand__mark" aria-hidden="true">
-          <!-- 站点图标 voyage-icon-3.png（64x64，6 KB）。
-               导航栏的标记只显示 34px，用 64px 源图即可覆盖 2 倍屏，
-               体积也比 128px 版本小得多；128px 那两个版本留给
-               登录页（voyage-icon-1）与对话页头像（voyage-icon-2）。 -->
+    <div
+      ref="navShellRef"
+      class="nav__inner"
+      @mouseenter="onShellEnter"
+      @mouseleave="onShellLeave"
+      @focusin="onShellFocusIn"
+      @focusout="onShellFocusOut"
+    >
+      <!-- 灵动岛收起态：丝滑收缩为顶部居中胶囊，悬停或点击展开完整导航 -->
+      <button
+        v-if="isIslandRoute && islandCollapsed"
+        type="button"
+        class="nav__island-pill"
+        aria-label="展开导航栏"
+        :aria-expanded="false"
+        @click="expandIsland"
+      >
+        <span class="nav__island-mark" aria-hidden="true">
           <img src="/voyage-icon-3.png?v=2" alt="" />
         </span>
-        <span class="brand__text">Voyage <em>AI</em></span>
-      </RouterLink>
+        <span class="nav__island-label">{{ islandLabel }}</span>
+        <span class="nav__island-dot" aria-hidden="true"></span>
+      </button>
 
-      <nav v-if="desktopLinks.length" class="nav__links" aria-label="主导航">
-        <RouterLink
-          v-for="l in desktopLinks"
-          :key="l.to"
-          :to="l.to"
-          @click="close"
-        >
-          {{ l.label }}
+      <template v-else>
+        <RouterLink to="/" class="brand" @click="close">
+          <span class="brand__mark" aria-hidden="true">
+            <!-- 站点图标 voyage-icon-3.png（64x64，6 KB）。
+                 导航栏的标记只显示 34px，用 64px 源图即可覆盖 2 倍屏，
+                 体积也比 128px 版本小得多；128px 那两个版本留给
+                 登录页（voyage-icon-1）与对话页头像（voyage-icon-2）。 -->
+            <img src="/voyage-icon-3.png?v=2" alt="" />
+          </span>
+          <span class="brand__text">Voyage <em>AI</em></span>
         </RouterLink>
-      </nav>
 
-      <div class="nav__actions">
-        <ThemeToggle />
-        <template v-if="user.isLoggedIn">
+        <nav v-if="desktopLinks.length" class="nav__links" aria-label="主导航">
           <RouterLink
-            v-if="showTopPlanCta"
-            to="/chat"
-            class="btn btn-cta btn--sm"
+            v-for="l in desktopLinks"
+            :key="l.to"
+            :to="l.to"
             @click="close"
           >
-            <TravelIcon name="plus" :size="14" />
-            新建行程
+            {{ l.label }}
           </RouterLink>
+        </nav>
 
-          <!--
-            账号菜单（桌面端）。
-            信息区（头像/昵称/邮箱）与操作区分层：信息区带浅底与头像，
-            一眼看清「当前是谁」；操作项独立成组，退出登录再单独一组。
-          -->
-          <div ref="menuWrap" class="usermenu">
-            <button
-              type="button"
-              class="usermenu__btn"
-              :class="{ 'is-open': menuOpen }"
-              :aria-expanded="menuOpen"
-              aria-haspopup="menu"
-              aria-label="账号菜单"
-              @click="menuOpen = !menuOpen"
+        <div class="nav__actions">
+          <ThemeToggle />
+          <template v-if="user.isLoggedIn">
+            <RouterLink
+              v-if="showTopPlanCta"
+              to="/chat"
+              class="btn btn-cta btn--sm"
+              @click="close"
             >
-              <img
-                v-if="showAvatarImg"
-                class="usermenu__avatar"
-                @error="avatarBroken = true"
-                :src="avatarUrl"
-                alt=""
-              />
-              <span v-else class="usermenu__avatar usermenu__avatar--initial">
-                {{ initial }}
-              </span>
-            </button>
+              <TravelIcon name="plus" :size="14" />
+              新建行程
+            </RouterLink>
 
-            <Transition name="um">
-              <div v-if="menuOpen" class="usermenu__panel" role="menu">
-                <!-- 信息区：浅底 + 大一圈的头像，与操作项形成明确层次 -->
-                <div class="usermenu__head">
-                  <img v-if="showAvatarImg" class="usermenu__head-avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
-                  <span v-else class="usermenu__head-avatar usermenu__avatar--initial">
-                    {{ initial }}
-                  </span>
-                  <div class="usermenu__head-text">
-                    <p class="usermenu__name">
-                      {{ user.userInfo?.username || '未设置昵称' }}
-                    </p>
-                    <p class="usermenu__email" :title="accountSubtitle">
-                      {{ accountSubtitle }}
-                    </p>
+            <!--
+              账号菜单（桌面端）。
+              信息区（头像/昵称/邮箱）与操作区分层：信息区带浅底与头像，
+              一眼看清「当前是谁」；操作项独立成组，退出登录再单独一组。
+            -->
+            <div ref="menuWrap" class="usermenu">
+              <button
+                type="button"
+                class="usermenu__btn"
+                :class="{ 'is-open': menuOpen }"
+                :aria-expanded="menuOpen"
+                aria-haspopup="menu"
+                aria-label="账号菜单"
+                @click="menuOpen = !menuOpen"
+              >
+                <img
+                  v-if="showAvatarImg"
+                  class="usermenu__avatar"
+                  @error="avatarBroken = true"
+                  :src="avatarUrl"
+                  alt=""
+                />
+                <span v-else class="usermenu__avatar usermenu__avatar--initial">
+                  {{ initial }}
+                </span>
+              </button>
+
+              <Transition name="um">
+                <div v-if="menuOpen" class="usermenu__panel" role="menu">
+                  <!-- 信息区：浅底 + 大一圈的头像，与操作项形成明确层次 -->
+                  <div class="usermenu__head">
+                    <img v-if="showAvatarImg" class="usermenu__head-avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
+                    <span v-else class="usermenu__head-avatar usermenu__avatar--initial">
+                      {{ initial }}
+                    </span>
+                    <div class="usermenu__head-text">
+                      <p class="usermenu__name">
+                        {{ user.userInfo?.username || '未设置昵称' }}
+                      </p>
+                      <p class="usermenu__email" :title="accountSubtitle">
+                        {{ accountSubtitle }}
+                      </p>
+                    </div>
+                    <span v-if="roleBadge" class="usermenu__role">{{ roleBadge }}</span>
                   </div>
-                  <span v-if="roleBadge" class="usermenu__role">{{ roleBadge }}</span>
+
+                  <div class="usermenu__group">
+                    <RouterLink
+                      to="/profile"
+                      class="usermenu__item"
+                      role="menuitem"
+                      @click="closeMenu"
+                    >
+                      <span class="usermenu__ico"><TravelIcon name="user" :size="16" /></span>
+                      <span class="usermenu__label">个人资料</span>
+                      <TravelIcon name="arrow-right" :size="14" class="usermenu__go" />
+                    </RouterLink>
+
+                    <RouterLink
+                      v-if="showAdmin"
+                      to="/admin"
+                      class="usermenu__item"
+                      role="menuitem"
+                      @click="closeMenu"
+                    >
+                      <span class="usermenu__ico"><TravelIcon name="gear" :size="16" /></span>
+                      <span class="usermenu__label">管理台</span>
+                      <TravelIcon name="arrow-right" :size="14" class="usermenu__go" />
+                    </RouterLink>
+                  </div>
+
+                  <!-- 退出登录单独一组，用分割线隔开；悬停才转警示色 -->
+                  <div class="usermenu__group usermenu__group--foot">
+                    <button
+                      type="button"
+                      class="usermenu__item usermenu__item--danger"
+                      role="menuitem"
+                      @click="closeMenu(); doLogout()"
+                    >
+                      <span class="usermenu__ico"><TravelIcon name="sign-out" :size="16" /></span>
+                      <span class="usermenu__label">退出登录</span>
+                    </button>
+                  </div>
                 </div>
+              </Transition>
+            </div>
+          </template>
+          <template v-else-if="!isAuthPage">
+            <!--
+              未登录：只保留**一个**入口「开始规划」。
+              已在登录/找回密码页时不重复显示指向 /login 的按钮。
+            -->
+            <RouterLink to="/login" class="btn btn-primary btn--sm" @click="close">
+              开始规划
+            </RouterLink>
+          </template>
+        </div>
 
-                <div class="usermenu__group">
-                  <RouterLink
-                    to="/profile"
-                    class="usermenu__item"
-                    role="menuitem"
-                    @click="closeMenu"
-                  >
-                    <span class="usermenu__ico"><TravelIcon name="user" :size="16" /></span>
-                    <span class="usermenu__label">个人资料</span>
-                    <TravelIcon name="arrow-right" :size="14" class="usermenu__go" />
-                  </RouterLink>
-
-                  <RouterLink
-                    v-if="showAdmin"
-                    to="/admin"
-                    class="usermenu__item"
-                    role="menuitem"
-                    @click="closeMenu"
-                  >
-                    <span class="usermenu__ico"><TravelIcon name="gear" :size="16" /></span>
-                    <span class="usermenu__label">管理台</span>
-                    <TravelIcon name="arrow-right" :size="14" class="usermenu__go" />
-                  </RouterLink>
-                </div>
-
-                <!-- 退出登录单独一组，用分割线隔开；悬停才转警示色 -->
-                <div class="usermenu__group usermenu__group--foot">
-                  <button
-                    type="button"
-                    class="usermenu__item usermenu__item--danger"
-                    role="menuitem"
-                    @click="closeMenu(); doLogout()"
-                  >
-                    <span class="usermenu__ico"><TravelIcon name="sign-out" :size="16" /></span>
-                    <span class="usermenu__label">退出登录</span>
-                  </button>
-                </div>
-              </div>
-            </Transition>
-          </div>
-        </template>
-        <template v-else-if="!isAuthPage">
-          <!--
-            未登录：只保留**一个**入口「开始规划」。
-            已在登录/找回密码页时不重复显示指向 /login 的按钮。
-          -->
-          <RouterLink to="/login" class="btn btn-primary btn--sm" @click="close">
-            开始规划
-          </RouterLink>
-        </template>
-      </div>
-
-      <button
-        class="nav__toggle"
-        :aria-expanded="open"
-        aria-label="切换导航菜单"
-        @click="open = !open"
-      >
-        <span></span>
-        <span></span>
-        <span></span>
-      </button>
+        <button
+          type="button"
+          class="nav__toggle"
+          :aria-expanded="open"
+          aria-label="切换导航菜单"
+          @click="open = !open"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </template>
     </div>
 
     <div v-if="open" class="nav__mobile">
@@ -422,26 +591,23 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* ==================== 悬浮胶囊导航栏（仅导航栏样式） ==================== */
+/* ==================== 全站悬浮液态玻璃胶囊 + 灵动岛导航栏 ==================== */
 .nav {
-  position: sticky;
-  top: 0;
-  z-index: 60;
-  height: var(--nav-h);
-  padding: 6px 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: transparent;
-  pointer-events: none;
-}
-.nav--home {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: auto;
-  padding: 14px 18px 0;
+  z-index: 60;
+  padding: 12px 18px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  pointer-events: none;
+  transition: padding-top 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav--island {
+  padding-top: 9px;
 }
 
 .nav__inner {
@@ -452,34 +618,174 @@ onUnmounted(() => {
   padding: 0 12px 0 20px;
   height: 54px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.52);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.62);
+  /* 液态玻璃：极薄通透基底 + 强毛玻璃 + 镜面高光描边 */
+  background: rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.48);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 6px 24px rgba(15, 23, 42, 0.06);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.05),
+    0 8px 28px rgba(15, 23, 42, 0.08);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
-  transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+  transition:
+    max-width 0.44s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.4s cubic-bezier(0.32, 0.72, 0, 1),
+    padding 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 0.28s ease,
+    background-color 0.28s ease,
+    border-color 0.28s ease;
 }
 .nav--scrolled .nav__inner {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 8px 28px rgba(15, 23, 42, 0.09);
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 10px 30px rgba(15, 23, 42, 0.1);
 }
-:root[data-theme='dark'] .nav__inner {
-  background: rgba(18, 22, 33, 0.48);
-  border-color: rgba(255, 255, 255, 0.14);
+
+/* 深景实景图（首页 Hero / 行程详情 Hero / 个人资料横幅）：超清透液态玻璃 + 亮白文字 */
+.nav--scenic .nav__inner {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.26);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 8px 28px rgba(0, 0, 0, 0.36);
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 32px rgba(8, 15, 32, 0.18);
+}
+.nav--scenic .brand__text {
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 6px rgba(8, 15, 32, 0.24);
+}
+.nav--scenic .nav__links a {
+  color: rgba(255, 255, 255, 0.84);
+}
+.nav--scenic .nav__links a:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.nav--scenic .nav__links a.router-link-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.nav--scenic .nav__toggle {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+.nav--scenic .nav__island-label {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+:root[data-theme='dark'] .nav__inner {
+  background: rgba(15, 23, 42, 0.24);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 32px rgba(0, 0, 0, 0.32);
 }
 :root[data-theme='dark'] .nav--scrolled .nav__inner {
-  background: rgba(18, 22, 33, 0.68);
+  background: rgba(15, 23, 42, 0.36);
+}
+:root[data-theme='dark'] .nav--scenic .nav__inner {
+  background: rgba(15, 23, 42, 0.2);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* ==================== 苹果灵动岛收起态 ==================== */
+.nav--island .nav__inner {
+  max-width: 138px;
+  height: 36px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  cursor: pointer;
+}
+.nav--island .nav__inner:hover {
+  max-width: 152px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 0 0 1px rgba(37, 99, 235, 0.18),
+    0 10px 28px rgba(15, 23, 42, 0.14);
+}
+.nav__island-pill {
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  animation: islandPop 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav__island-pill:focus-visible {
+  outline: 2px solid var(--prim);
+  outline-offset: -2px;
+}
+.nav__island-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.nav__island-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.nav__island-label {
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.nav__island-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--prim);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.nav--scenic .nav__island-dot {
+  background: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.28);
+}
+.nav__island-pill:hover .nav__island-dot {
+  transform: scale(1.22);
+}
+
+/* 展开后的内容柔和淡入，配合容器弹簧变形 */
+.nav:not(.nav--island) .brand,
+.nav:not(.nav--island) .nav__links,
+.nav:not(.nav--island) .nav__actions {
+  animation: islandContentIn 0.24s ease;
+}
+@keyframes islandPop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes islandContentIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* 左侧品牌标识 */

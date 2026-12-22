@@ -556,6 +556,9 @@ onUnmounted(() => {
 .it-page > main {
   flex: 1;
 }
+.it-page .page {
+  padding-top: calc(var(--nav-h) + 18px);
+}
 .it-count {
   display: inline-flex;
   align-items: center;

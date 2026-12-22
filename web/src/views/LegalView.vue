@@ -214,7 +214,7 @@ function scrollToSection(id: string) {
 .legal {
   flex: 1;
   max-width: 1080px;
-  padding-top: 48px;
+  padding-top: calc(var(--nav-h) + 32px);
   padding-bottom: 24px;
 }
 .legal__title {

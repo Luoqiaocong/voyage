@@ -886,7 +886,7 @@ onUnmounted(() => {
 .pf-banner {
   position: relative;
   color: #fff;
-  padding: 40px 0 42px;
+  padding: calc(var(--nav-h) + 28px) 0 42px;
   overflow: hidden;
 }
 .pf-banner__bg {

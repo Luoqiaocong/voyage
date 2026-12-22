@@ -897,7 +897,7 @@ function cancelEdit() {
 .detail-hero {
   position: relative;
   color: #fff;
-  padding: 28px 0 68px;
+  padding: calc(var(--nav-h) + 18px) 0 68px;
   /* 不给外层设 overflow:hidden 或低 z-index，避免把导出下拉菜单锁在下方卡片后面 */
 }
 .detail-hero__bg {
@@ -1125,7 +1125,7 @@ function cancelEdit() {
   .detail-side--left,
   .detail-side--right {
     position: sticky;
-    top: calc(var(--nav-h) + 20px);
+    top: 60px;
   }
 }
 .ov__card {
@@ -1283,7 +1283,7 @@ function cancelEdit() {
 /* ==================== 吸顶天数锚点栏 ==================== */
 .day-nav {
   position: sticky;
-  top: calc(var(--nav-h) + 10px);
+  top: 56px;
   z-index: 15;
   display: flex;
   align-items: center;

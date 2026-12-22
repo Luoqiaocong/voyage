@@ -2445,7 +2445,7 @@ watch(streaming, (v) => {
   .chat-side {
     position: fixed;
     z-index: 70;
-    top: var(--nav-h);
+    top: 0;
     bottom: 0;
     left: 0;
     width: min(300px, 84vw);
@@ -2503,12 +2503,16 @@ watch(streaming, (v) => {
   .side-backdrop {
     display: block;
     position: fixed;
-    inset: var(--nav-h) 0 0;
+    inset: 0;
     z-index: 65;
     background: rgba(15, 23, 42, 0.36);
   }
 
   .tool-btn { padding: 8px 10px; font-size: 0.78rem; }
+}
+
+@media (max-width: 680px) {
+  .chat-toolbar { padding-top: 50px; }
 }
 
 @media (max-width: 560px) {
