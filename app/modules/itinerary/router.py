@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from fastapi_utils.cbv import cbv
 from starlette import status
 
+from app.core.ai.llm import ensure_ai_available
 from app.core.route import UnifiedRoute
 from app.modules.conversation.dependencies import verify_conversation_owner
 from app.modules.user.dependencies import get_current_user
@@ -41,7 +42,8 @@ class ItineraryRouter:
         id: Annotated[ConversationId, Path(description="对话 ID")],
         req: ExtractItineraryRequest | None = None,
     ):
-        # 同步等待：LLM 提取 + 落库一次完成；失败抛业务异常由统一响应返回错误码。
+        # 同步等待：LLM 提取 + 落库一次完成；停机/没 Token 或失败时抛业务异常返回友好错误码。
+        ensure_ai_available()
         overwrite = bool(req.overwrite) if req else False
         return ItineraryDetailResponse.model_validate(
             await self.service.save_from_conversation(

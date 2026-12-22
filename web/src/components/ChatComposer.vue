@@ -9,6 +9,10 @@ const props = defineProps<{
   compact?: boolean
   /** 当前会话是否已有消息：已有对话后不再常驻占位快捷芯片条 */
   hasMessages?: boolean
+  /** AI 服务处于「作者没 Token / 暂停维护」模式时禁用输入与发送 */
+  disabled?: boolean
+  /** 禁用态占位文案 */
+  disabledPlaceholder?: string
 }>()
 
 const emit = defineEmits<{
@@ -64,10 +68,10 @@ const isCompact = computed(
  * 已有对话后把空间全部让给消息内容，避免底部盒子过于臃肿。
  */
 const showQuickChips = computed(
-  () => !props.hasMessages && !props.streaming && !props.modelValue.trim()
+  () => !props.disabled && !props.hasMessages && !props.streaming && !props.modelValue.trim()
 )
 
-const canSend = computed(() => props.modelValue.trim().length > 0)
+const canSend = computed(() => !props.disabled && props.modelValue.trim().length > 0)
 
 /**
  * 快捷芯片的配色。
@@ -119,7 +123,7 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
   if (e.key === 'Enter' && !e.shiftKey) {
-    if (e.isComposing || e.keyCode === 229) return
+    if (e.isComposing || e.keyCode === 229 || props.disabled) return
     e.preventDefault()
     emit('send')
   }
@@ -167,13 +171,15 @@ defineExpose({ focus })
         class="composer__box"
         rows="1"
         :placeholder="
-          streaming
-            ? '正在回答，Esc 可停止…'
-            : isCompact
-              ? '继续追问…'
-              : '说说你想去哪、几天、预算多少…（Enter 发送）'
+          disabled
+            ? (disabledPlaceholder || '作者暂时没 Token 啦，请稍后再试～')
+            : streaming
+              ? '正在回答，Esc 可停止…'
+              : isCompact
+                ? '继续追问…'
+                : '说说你想去哪、几天、预算多少…（Enter 发送）'
         "
-        :disabled="streaming"
+        :disabled="streaming || disabled"
         @input="updateInput(($event.target as HTMLTextAreaElement).value)"
         @keydown="onKeydown"
         @focus="inputFocused = true"

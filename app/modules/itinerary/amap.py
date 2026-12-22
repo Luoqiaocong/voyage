@@ -19,6 +19,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.config import config
+from app.shared.runtime_config import get_effective_setting
 
 POI_SEARCH_URL = "https://restapi.amap.com/v5/place/text"
 GEOCODE_URL = "https://restapi.amap.com/v3/geocode/geo"
@@ -188,7 +189,7 @@ async def enrich_plan(plan: dict[str, Any], search: SearchFn | None = None) -> t
         return new_plan, 0
 
     if search is None:
-        key = config.AMAP_WEB_SERVICE_KEY.strip()
+        key = get_effective_setting("amap.web_service_key", config.AMAP_WEB_SERVICE_KEY)
         if not key:
             raise HTTPException(status_code=503, detail="高德地图未配置")
         async with httpx.AsyncClient(timeout=10) as client:

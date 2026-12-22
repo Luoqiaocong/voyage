@@ -466,3 +466,75 @@ class UserMemory(Base):
         # 由应用层把 hit_count 加一。
         UniqueConstraint("user_id", "fact_key", "fact_value", name="uq_user_memory_fact"),
     )
+
+
+class LlmProvider(Base):
+    """AI 对话供应商配置表（支持 DeepSeek / OpenCode 及任意 OpenAI 兼容协议）。
+
+    API Key 使用 Fernet 密文存于 api_key_encrypted；is_active=True 的启用项为当前
+    全局默认对话与规划通道，切换后由运行时配置热加载，无需重启容器。
+    """
+
+    __tablename__ = "llm_providers"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, comment="主键")
+    slug: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True, nullable=False, comment="唯一标识（如 opencode / deepseek / custom-xxx）"
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False, comment="显示名称")
+    protocol: Mapped[str] = mapped_column(
+        String(32),
+        default="openai_compatible",
+        nullable=False,
+        comment="协议类型：opencode / deepseek / openai_compatible",
+    )
+    base_url: Mapped[str] = mapped_column(String(500), default="", nullable=False, comment="OpenAI 兼容接口 Base URL")
+    api_key_encrypted: Mapped[str] = mapped_column(Text, default="", nullable=False, comment="Fernet 加密后的 API Key")
+    default_model: Mapped[str] = mapped_column(String(128), default="", nullable=False, comment="默认对话模型 ID")
+    extra_models: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="可选模型清单（逗号或换行分隔，便于后台快速切换）"
+    )
+    extra_headers_json: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="特定供应商所需的额外请求头 JSON（如 OpenRouter 的 HTTP-Referer）"
+    )
+    extra_body_json: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="特定供应商所需的额外请求体字段 JSON（如 enable_thinking 等）"
+    )
+    disable_reasoning: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, comment="是否强制关闭该供应商的思考模式"
+    )
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, index=True, nullable=False, comment="是否启用（禁用后不可被激活或路由）"
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=False, index=True, nullable=False, comment="是否为当前主用 AI 供应商"
+    )
+    is_builtin: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, comment="是否为内置模板（DeepSeek / OpenCode）"
+    )
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True, comment="管理员备注")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False, comment="创建时间（UTC）"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False, comment="更新时间（UTC）"
+    )
+
+
+class SystemSetting(Base):
+    """全站动态配置与第三方集成密钥表（AI 停机公告、高德、OAuth、邮件等）。
+
+    is_secret=True 的项以 Fernet 密文存于 value；未在表中登记的键自动回退到 .env 环境变量。
+    """
+
+    __tablename__ = "system_settings"
+
+    key: Mapped[str] = mapped_column(String(128), primary_key=True, comment="配置键名")
+    value: Mapped[str] = mapped_column(Text, default="", nullable=False, comment="配置值（敏感项存密文）")
+    is_secret: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, comment="是否为敏感密钥")
+    category: Mapped[str] = mapped_column(
+        String(32), default="general", index=True, nullable=False, comment="分组：ai / amap / oauth / mail"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False, comment="更新时间（UTC）"
+    )

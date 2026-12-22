@@ -38,6 +38,7 @@ from app.modules.user.auth import get_hashed_id, hash_password_async, is_real_em
 from app.shared.db import get_db
 from app.shared.db.models import User, UserIdentity
 from app.shared.redis import redis_client
+from app.shared.runtime_config import get_effective_setting
 from app.shared.utils import log
 
 from .tokens import create_access_token, issue_refresh_token
@@ -80,21 +81,21 @@ class ProviderCreds:
 def _provider_creds(provider: ProviderName) -> ProviderCreds:
     if provider == "linuxdo":
         return ProviderCreds(
-            client_id=config.LINUXDO_CLIENT_ID.strip(),
-            client_secret=config.LINUXDO_CLIENT_SECRET.strip(),
-            redirect_uri=config.LINUXDO_REDIRECT_URI.strip(),
+            client_id=get_effective_setting("oauth.linuxdo.client_id", config.LINUXDO_CLIENT_ID),
+            client_secret=get_effective_setting("oauth.linuxdo.client_secret", config.LINUXDO_CLIENT_SECRET),
+            redirect_uri=get_effective_setting("oauth.linuxdo.redirect_uri", config.LINUXDO_REDIRECT_URI),
         )
     if provider == "github":
         return ProviderCreds(
-            client_id=config.GITHUB_CLIENT_ID.strip(),
-            client_secret=config.GITHUB_CLIENT_SECRET.strip(),
-            redirect_uri=config.GITHUB_REDIRECT_URI.strip(),
+            client_id=get_effective_setting("oauth.github.client_id", config.GITHUB_CLIENT_ID),
+            client_secret=get_effective_setting("oauth.github.client_secret", config.GITHUB_CLIENT_SECRET),
+            redirect_uri=get_effective_setting("oauth.github.redirect_uri", config.GITHUB_REDIRECT_URI),
         )
     if provider == "google":
         return ProviderCreds(
-            client_id=config.GOOGLE_CLIENT_ID.strip(),
-            client_secret=config.GOOGLE_CLIENT_SECRET.strip(),
-            redirect_uri=config.GOOGLE_REDIRECT_URI.strip(),
+            client_id=get_effective_setting("oauth.google.client_id", config.GOOGLE_CLIENT_ID),
+            client_secret=get_effective_setting("oauth.google.client_secret", config.GOOGLE_CLIENT_SECRET),
+            redirect_uri=get_effective_setting("oauth.google.redirect_uri", config.GOOGLE_REDIRECT_URI),
         )
     raise HTTPException(status_code=404, detail="不支持的第三方登录平台")
 
@@ -129,7 +130,7 @@ def verify_state(provider: ProviderName, state: str) -> bool:
 def _prepare_upstream(url: str, headers: dict[str, str] | None = None) -> tuple[str, dict[str, str]]:
     """若配置了 OAUTH_RELAY_URL，则把白名单内的三方换票/拉资料请求改写到中转域名。"""
     hdrs = dict(headers or {})
-    relay = config.OAUTH_RELAY_URL.strip().rstrip("/")
+    relay = get_effective_setting("oauth.relay_url", config.OAUTH_RELAY_URL).rstrip("/")
     if not relay:
         return url, hdrs
 
@@ -141,7 +142,7 @@ def _prepare_upstream(url: str, headers: dict[str, str] | None = None) -> tuple[
     if parsed.query:
         path = f"{path}?{parsed.query}"
     rewritten = f"{relay}/{parsed.hostname}{path}"
-    relay_secret = config.OAUTH_RELAY_SECRET.strip()
+    relay_secret = get_effective_setting("oauth.relay_secret", config.OAUTH_RELAY_SECRET)
     if relay_secret:
         hdrs["X-Relay-Secret"] = relay_secret
     hdrs.setdefault("User-Agent", config.CLIENT_USER_AGENT)

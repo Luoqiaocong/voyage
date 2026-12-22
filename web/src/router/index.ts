@@ -32,6 +32,7 @@ const router = createRouter({
         { path: 'metrics', name: 'admin-metrics', component: () => import('@/views/admin/AdminMetrics.vue') },
         { path: 'users', name: 'admin-users', component: () => import('@/views/admin/AdminUsers.vue') },
         { path: 'conversations', name: 'admin-conversations', component: () => import('@/views/admin/AdminConversations.vue') },
+        { path: 'keys', name: 'admin-keys', component: () => import('@/views/admin/AdminKeys.vue') },
         { path: 'audit', name: 'admin-audit', component: () => import('@/views/admin/AdminAudit.vue') }
       ]
     },

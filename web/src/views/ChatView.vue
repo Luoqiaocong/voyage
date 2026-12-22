@@ -22,6 +22,7 @@ import {
   type Conversation,
   type MessagesPage
 } from '@/api/conversation'
+import { getAiStatus, type AiPublicStatus } from '@/api/system'
 import { useUiStore } from '@/stores/ui'
 import { useChatAutoScroll } from '@/composables/useChatAutoScroll'
 import { useItineraryExtract } from '@/composables/useItineraryExtract'
@@ -52,6 +53,13 @@ const input = ref('')
  */
 const loadingList = ref(true)
 const streaming = ref(false)
+const aiStatus = ref<AiPublicStatus>({
+  available: true,
+  paused: false,
+  reason: 'ok',
+  message: ''
+})
+const aiAvailable = computed(() => aiStatus.value.available)
 
 const activeConversation = computed(
   () => conversations.value.find((c) => c.id === activeId.value) ?? null
@@ -440,6 +448,10 @@ async function send() {
  */
 async function runTurn(text: string, echoUser: boolean) {
   if (!text || streaming.value) return
+  if (!aiAvailable.value) {
+    ui.toast(aiStatus.value.message || '作者暂时没 Token 啦，稍后再聊～', 'info')
+    return
+  }
 
   /*
    * 会话的**唯一创建入口**。
@@ -982,6 +994,13 @@ onMounted(async () => {
   // 全局 Esc：关闭窄屏抽屉（见 onGlobalKeydown 的说明）
   window.addEventListener('keydown', onGlobalKeydown)
 
+  // 拉取 AI 服务状态（失败默认放行，避免网络抖动误拦对话）
+  void getAiStatus()
+    .then((st) => {
+      aiStatus.value = st
+    })
+    .catch(() => {})
+
   // 读「上次欢迎屏露面时刻」，决定这次进来是给欢迎屏还是直接给输入框
   try {
     lastWelcomeAt.value = localStorage.getItem(WELCOME_KEY) ?? ''
@@ -1307,6 +1326,15 @@ watch(streaming, (v) => {
         </div>
 
         <div v-else-if="shouldShowWelcome" class="chat-empty">
+          <div v-if="!aiAvailable" class="ai-paused-banner ai-paused-banner--welcome" role="status">
+            <div class="ai-paused-banner__body">
+              <p class="ai-paused-banner__title">🫠 AI 对话暂时打烊啦</p>
+              <p class="ai-paused-banner__text">{{ aiStatus.message }}</p>
+            </div>
+            <RouterLink to="/itineraries" class="ai-paused-banner__cta">
+              查看我的行程
+            </RouterLink>
+          </div>
           <button
             class="side-toggle chat-empty__toggle"
             type="button"
@@ -1402,8 +1430,8 @@ watch(streaming, (v) => {
               -->
               <button
                 class="tool-btn tool-btn--accent"
-                :disabled="streaming || extracting || !canExtract"
-                :title="extracting ? '正在生成行程' : canExtract ? '总结对话历史，整理成行程' : '先让 AI 给出一份行程安排'"
+                :disabled="streaming || extracting || !canExtract || !aiAvailable"
+                :title="!aiAvailable ? 'AI 对话暂停中，已有行程仍可在「行程」页查看' : extracting ? '正在生成行程' : canExtract ? '总结对话历史，整理成行程' : '先让 AI 给出一份行程安排'"
                 @click="handleExtract"
               >
                 <TravelIcon name="luggage" :size="15" />
@@ -1474,6 +1502,16 @@ watch(streaming, (v) => {
             输入区已拆到 ChatComposer：快捷芯片、自适应高度、按键处理
             都封装在组件内，视图只负责把输入内容与生成状态接进来。
           -->
+          <div v-if="!aiAvailable" class="ai-paused-banner" role="status">
+            <div class="ai-paused-banner__body">
+              <p class="ai-paused-banner__title">🫠 作者暂时没 Token 啦</p>
+              <p class="ai-paused-banner__text">{{ aiStatus.message }}</p>
+            </div>
+            <RouterLink to="/itineraries" class="ai-paused-banner__cta">
+              查看我的行程
+            </RouterLink>
+          </div>
+
           <ChatComposer
             ref="composerRef"
             v-model="input"
@@ -1481,6 +1519,8 @@ watch(streaming, (v) => {
             :quick-prompts="quickPrompts"
             :compact="awayFromBottom && renderedMessages.length > 0 && !streaming"
             :has-messages="renderedMessages.length > 0"
+            :disabled="!aiAvailable"
+            disabled-placeholder="作者正在搬砖充 Token，暂时无法发起新对话（历史记录与行程可正常查看）"
             @send="send"
             @stop="stopStreaming"
             @pick="fillInput"
@@ -2459,5 +2499,58 @@ watch(streaming, (v) => {
   .chat-toolbar__status { display: none; }
   .chat-scroll { padding: 20px 14px 12px; }
   .tool-btn { flex-shrink: 0; }
+}
+
+/* 「作者没 Token 啦」温馨调侃提示条 */
+.ai-paused-banner {
+  width: min(800px, calc(100% - 48px));
+  margin: 0 auto 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.78), rgba(255, 251, 235, 0.94));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.ai-paused-banner--welcome {
+  width: min(640px, 100%);
+  margin-bottom: 18px;
+  text-align: left;
+}
+.ai-paused-banner__body { min-width: 0; }
+.ai-paused-banner__title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #92400e;
+}
+.ai-paused-banner__text {
+  margin-top: 2px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #78350f;
+}
+.ai-paused-banner__cta {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.ai-paused-banner__cta:hover { opacity: 0.9; }
+:root[data-theme='dark'] .ai-paused-banner {
+  border-color: rgba(251, 191, 36, 0.28);
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.35), rgba(69, 26, 3, 0.48));
+}
+:root[data-theme='dark'] .ai-paused-banner__title { color: #fde68a; }
+:root[data-theme='dark'] .ai-paused-banner__text { color: #fcd34d; }
+@media (max-width: 640px) {
+  .ai-paused-banner { flex-direction: column; align-items: flex-start; width: calc(100% - 24px); }
 }
 </style>

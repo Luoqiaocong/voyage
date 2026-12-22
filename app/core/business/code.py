@@ -79,6 +79,7 @@ class BusinessCode(Enum):
     AGENT_TOOL_CALL_FAILED = (40005, "Agent 工具调用失败")
     AGENT_TIMEOUT = (40006, "Agent 思考分析超时")
     SEMANTIC_CACHE_ERROR = (40007, "语义缓存检索异常")
+    AI_SERVICE_PAUSED = (40008, "作者暂时没 Token 啦，AI 对话服务暂停中")
 
     # ========== 知识库与 RAG 模块 (5xxxx) ==========
     KNOWLEDGE_NOT_FOUND = (50001, "知识库文档不存在")

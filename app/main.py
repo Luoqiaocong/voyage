@@ -25,6 +25,7 @@ from app.shared.utils import close_log, init_log, log
 from app.config import config
 from app.shared.db.checkpoint import open_checkpointer
 from app.shared.redis import redis_client
+from app.shared.runtime_config import init_runtime_config
 from app.shared.flush_task import usage_flush_task
 from app.shared.memory_task import memory_extract_task
 from app.modules.conversation.stream_hub import stream_hub
@@ -35,6 +36,8 @@ async def lifespan(app: FastAPI):
     init_log()
     try:
         await redis_client.init_redis()
+        # 先从数据库加载热配置（AI 供应商池与第三方密钥），再装配 Agent
+        await init_runtime_config()
         # checkpointer 按数据库后端自动选择 PG / SQLite（见 shared/db/checkpoint.py）
         async with open_checkpointer() as checkpointer:
             AgentFactory.initialize(checkpointer)

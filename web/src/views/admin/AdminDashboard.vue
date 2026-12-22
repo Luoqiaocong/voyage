@@ -326,6 +326,10 @@ onMounted(load)
         <section class="card dash__panel">
           <header class="dash__panel-head">
             <h2>系统健康</h2>
+            <RouterLink to="/admin/keys" class="dash__keys-link">
+              <TravelIcon name="key" :size="13" />
+              <span>管理密钥与通道</span>
+            </RouterLink>
           </header>
           <ul class="health">
             <li v-for="h in healthItems" :key="h.label">

@@ -16,13 +16,14 @@ from email.message import EmailMessage
 import aiosmtplib
 
 from app.config import config
+from app.shared.runtime_config import get_effective_int_setting, get_effective_setting
 
 SMTP_TIMEOUT_SECONDS = 15.0
 
 
 def _build_verification_html(*, code: str, expire_minutes: int) -> str:
     """构建验证码邮件 HTML（渐变精致风，全内联样式，兼容 QQ / 163 / Gmail 等主流客户端）。"""
-    brand = config.MAIL_FROM_NAME
+    brand = get_effective_setting("mail.from_name", config.MAIL_FROM_NAME) or "Voyage"
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <body style="margin:0;padding:0;background-color:#eef4f9;">
@@ -55,11 +56,18 @@ def _build_verification_html(*, code: str, expire_minutes: int) -> str:
 
 async def _send_smtp(*, to: str, subject: str, html: str, text: str | None) -> bool:
     """通过 SMTP（aiosmtplib）发送邮件，返回是否成功。"""
-    if not config.RESEND_API_KEY:
+    password = get_effective_setting("mail.resend_api_key", config.RESEND_API_KEY)
+    if not password:
         return False
 
+    from_name = get_effective_setting("mail.from_name", config.MAIL_FROM_NAME) or "Voyage"
+    from_addr = get_effective_setting("mail.from_address", config.MAIL_FROM_ADDRESS)
+    smtp_host = get_effective_setting("mail.smtp_host", config.SMTP_HOST)
+    smtp_port = get_effective_int_setting("mail.smtp_port", config.SMTP_PORT)
+    smtp_user = get_effective_setting("mail.smtp_user", config.SMTP_USER)
+
     message = EmailMessage()
-    message["From"] = f"{config.MAIL_FROM_NAME} <{config.MAIL_FROM_ADDRESS}>"
+    message["From"] = f"{from_name} <{from_addr}>"
     message["To"] = to
     message["Subject"] = subject
     message.set_content(text or "请使用支持 HTML 的邮件客户端查看本邮件。")
@@ -71,14 +79,12 @@ async def _send_smtp(*, to: str, subject: str, html: str, text: str | None) -> b
       2.如果客户端不支持 HTML → 显示纯文本版本
     """
     
-
-    password = config.RESEND_API_KEY
     try:
         await aiosmtplib.send(
             message,
-            hostname=config.SMTP_HOST,
-            port=config.SMTP_PORT,
-            username=config.SMTP_USER,
+            hostname=smtp_host,
+            port=smtp_port,
+            username=smtp_user,
             password=password,
             start_tls=True,
             timeout=SMTP_TIMEOUT_SECONDS,
@@ -104,7 +110,8 @@ async def send_verification_code(
     Returns:
         bool: 发送成功返回 True，否则返回 False
     """
-    subject = f"【{config.MAIL_FROM_NAME}】邮箱验证码"
+    from_name = get_effective_setting("mail.from_name", config.MAIL_FROM_NAME) or "Voyage"
+    subject = f"【{from_name}】邮箱验证码"
     html = _build_verification_html(
         code=code,
         expire_minutes=expire_minutes,
@@ -112,6 +119,6 @@ async def send_verification_code(
     text = (
         f"您好！您的验证码为：{code}\n"
         f"该验证码 {expire_minutes} 分钟内有效，请勿向他人泄露。\n\n"
-        f"—— {config.MAIL_FROM_NAME} AI · v.hiseven.cn"
+        f"—— {from_name} AI · v.hiseven.cn"
     )
     return await _send_smtp(to=to, subject=subject, html=html, text=text)

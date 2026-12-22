@@ -23,7 +23,12 @@ from app.modules.user.constants import ROLE_SUPER_ADMIN
 from app.modules.user.dependencies import get_current_admin, get_current_super_admin
 from app.shared.db.models import User
 
+from .key_service import AdminKeyService
 from .schemas import (
+    AiStatusUpdateRequest,
+    IntegrationSettingsUpdateRequest,
+    LlmProviderCreateRequest,
+    LlmProviderUpdateRequest,
     RoleUpdateRequest,
     StatusUpdateRequest,
 )
@@ -64,6 +69,7 @@ def _new_csv() -> tuple[io.StringIO, "csv._writer"]:
 @cbv(router)
 class AdminRouter:
     service: AdminService = Depends()
+    key_service: AdminKeyService = Depends()
     # 读取身份：普通管理员即可。
     #
     # ⚠️ 这里是 **类级依赖**，@cbv 会把它应用到本类**所有**路由。
@@ -270,3 +276,105 @@ class AdminRouter:
         async for row in self.service.repo.iter_token_usage_for_export():
             writer.writerow([row[0], row[1], row[2], row[3], row[4], row[5]])
         return _csv_stream(buffer.getvalue(), "token-usage.csv")
+
+    # ==================== 密钥与 AI 供应商管理 ====================
+    @router.get("/keys/overview", summary="密钥与 AI 供应商总览（敏感项仅返回掩码）", status_code=status.HTTP_200_OK)
+    async def keys_overview(self):
+        return await self.key_service.overview(viewer_role=self.current_admin.role)
+
+    @router.post("/keys/providers", summary="新增 AI 供应商（仅超管）", status_code=status.HTTP_201_CREATED)
+    async def create_llm_provider(
+        self,
+        req: LlmProviderCreateRequest,
+        request: Request,
+        operator: User = Depends(get_current_super_admin),
+    ):
+        return await self.key_service.create_provider(
+            operator=operator, req=req, ip=_client_ip(request)
+        )
+
+    @router.patch("/keys/providers/{provider_id}", summary="编辑 AI 供应商（仅超管）", status_code=status.HTTP_200_OK)
+    async def update_llm_provider(
+        self,
+        provider_id: int,
+        req: LlmProviderUpdateRequest,
+        request: Request,
+        operator: User = Depends(get_current_super_admin),
+    ):
+        return await self.key_service.update_provider(
+            operator=operator, provider_id=provider_id, req=req, ip=_client_ip(request)
+        )
+
+    @router.post(
+        "/keys/providers/{provider_id}/activate",
+        summary="将指定 AI 供应商设为当前生效主通道（仅超管）",
+        status_code=status.HTTP_200_OK,
+    )
+    async def activate_llm_provider(
+        self,
+        provider_id: int,
+        request: Request,
+        operator: User = Depends(get_current_super_admin),
+    ):
+        return await self.key_service.activate_provider(
+            operator=operator, provider_id=provider_id, ip=_client_ip(request)
+        )
+
+    @router.delete(
+        "/keys/providers/{provider_id}",
+        summary="删除自定义 AI 供应商（仅超管）",
+        status_code=status.HTTP_200_OK,
+    )
+    async def delete_llm_provider(
+        self,
+        provider_id: int,
+        request: Request,
+        operator: User = Depends(get_current_super_admin),
+    ):
+        return await self.key_service.delete_provider(
+            operator=operator, provider_id=provider_id, ip=_client_ip(request)
+        )
+
+    @router.post(
+        "/keys/providers/{provider_id}/test",
+        summary="测试 AI 供应商连通性（仅超管）",
+        status_code=status.HTTP_200_OK,
+    )
+    async def test_llm_provider(
+        self,
+        provider_id: int,
+        _operator: User = Depends(get_current_super_admin),
+    ):
+        return await self.key_service.test_provider(provider_id=provider_id)
+
+    @router.patch(
+        "/keys/ai-status",
+        summary="更新 AI 暂停开关与没 Token 公告文案（仅超管）",
+        status_code=status.HTTP_200_OK,
+    )
+    async def update_ai_status(
+        self,
+        req: AiStatusUpdateRequest,
+        request: Request,
+        operator: User = Depends(get_current_super_admin),
+    ):
+        return await self.key_service.update_ai_status(
+            operator=operator, req=req, ip=_client_ip(request)
+        )
+
+    @router.put(
+        "/keys/integrations",
+        summary="批量更新第三方集成密钥（高德 / OAuth / 邮件，仅超管）",
+        status_code=status.HTTP_200_OK,
+    )
+    async def update_integrations(
+        self,
+        req: IntegrationSettingsUpdateRequest,
+        request: Request,
+        operator: User = Depends(get_current_super_admin),
+    ):
+        return {
+            "integrations": await self.key_service.update_integrations(
+                operator=operator, req=req, ip=_client_ip(request)
+            )
+        }

@@ -78,9 +78,11 @@ class OpenCodeAuth(httpx.Auth):
     def auth_flow(
         self, request: httpx.Request
     ) -> Generator[httpx.Request, httpx.Response, None]:
-        # x-opencode-session 是 OpenCode Go 网关的强制头；切换到其它 OpenAI
-        # 兼容通道（如 DeepSeek 官方）时不必携带，避免把平台标识外泄给第三方。
-        if config.LLM_CHANNEL.strip().lower() == "opencode":
+        # x-opencode-session 仅在 OpenCode Go 协议下动态注入；
+        # 切换到 DeepSeek 或其他 OpenAI 兼容供应商时一律不带，避免向第三方外泄平台标识。
+        from app.shared.runtime_config import requires_opencode_session
+
+        if requires_opencode_session():
             request.headers["x-opencode-session"] = get_session_id()
         # 自报客户端身份，避免被网关按通用 SDK 流量限流
         request.headers["User-Agent"] = config.CLIENT_USER_AGENT

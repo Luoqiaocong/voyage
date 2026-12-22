@@ -153,6 +153,13 @@ class AdminService(TransactionMixin):
 
         channel_info = get_llm_channel_info()
         configured = channel_info["configured"]
+        if channel_info.get("paused"):
+            llm_detail = "已手动开启「没 Token 暂停公告」模式（行程/地图仍可用）"
+        elif configured:
+            provider_label = channel_info.get("provider_name") or channel_info["channel"]
+            llm_detail = f"{provider_label} · 已就绪（未发起真实调用）"
+        else:
+            llm_detail = "未激活可用 AI 供应商（将自动展示没 Token 提示）"
 
         return {
             "redis_ok": redis_ok,
@@ -162,9 +169,7 @@ class AdminService(TransactionMixin):
             "llm_channel": channel_info["channel"],
             "llm_channel_configured": configured,
             "llm_model": channel_info["model"],
-            "llm_detail": (
-                "配置完整（未实际发起调用以免消耗额度）" if configured else "缺少 URL 或 API Key"
-            ),
+            "llm_detail": llm_detail,
         }
 
     async def _safe_flush(self) -> None:

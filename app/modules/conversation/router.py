@@ -5,6 +5,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi_utils.cbv import cbv
 from starlette import status
 
+from app.core.ai.llm import ensure_ai_available
 from app.core.route import UnifiedRoute
 from app.shared.annotations import ConversationId
 from app.modules.user.dependencies import get_current_user
@@ -87,7 +88,7 @@ class ConversationRouter:
         status_code=status.HTTP_200_OK,
         response_class=EventSourceResponse,
         summary="流式对话（后台解耦，切页/刷新不打断）",
-        dependencies=[Depends(verify_conversation_owner)],
+        dependencies=[Depends(verify_conversation_owner), Depends(ensure_ai_available)],
     )
     async def send_message(
         self,

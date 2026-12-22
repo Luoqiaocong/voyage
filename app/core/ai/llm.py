@@ -15,6 +15,9 @@ from langchain.chat_models import init_chat_model
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from app.config import config
+from app.core.business import BusinessCode
+from app.core.business.exception import AgentException
+from app.shared.runtime_config import ActiveLlmConfig, get_active_llm, get_ai_public_status
 
 from .opencode import build_http_client, build_sync_http_client
 from .token import token_counter
@@ -26,30 +29,42 @@ _sync_http_client = build_sync_http_client()
 
 
 def _resolve_channel() -> tuple[str, str, str]:
-    """按 config.LLM_CHANNEL 解析当前通道的 (base_url, api_key, 默认模型)。
+    """解析当前生效 AI 供应商的 (base_url, api_key, 默认模型)。
 
-    - opencode：OpenCode Go 网关（默认）
-    - deepseek：DeepSeek 官方 OpenAI 兼容端点
-    未知取值按 opencode 处理，避免因配置拼写错误导致启动即不可用。
+    优先读取后台数据库热配置的激活供应商；未加载数据库时自动回退 .env。
     """
-    channel = config.LLM_CHANNEL.strip().lower()
-    if channel == "deepseek":
-        return (
-            config.DEEPSEEK_BASE_URL,
-            config.DEEPSEEK_API_KEY,
-            config.DEEPSEEK_LLM_MODEL_FLASH,
+    active = get_active_llm()
+    if active is None:
+        return "", "", ""
+    return active.base_url, active.api_key, active.default_model
+
+
+def ensure_ai_available() -> ActiveLlmConfig:
+    """业务入口守卫：若管理员开启了「没 Token 暂停」或无可用密钥，抛业务异常而非 500。"""
+    status = get_ai_public_status()
+    if not status["available"]:
+        raise AgentException(
+            BusinessCode.AI_SERVICE_PAUSED,
+            msg=status["message"] or BusinessCode.AI_SERVICE_PAUSED.message,
         )
-    return config.OPENCODE_GO_URL, config.OPENCODE_API_KEY, config.OPENCODE_LLM_MODEL
+    active = get_active_llm()
+    assert active is not None
+    return active
 
 
 def get_llm_channel_info() -> dict:
     """返回当前 LLM 通道信息，供管理端健康检查展示（不发起真实调用）。"""
-    base_url, api_key, model = _resolve_channel()
+    status = get_ai_public_status()
+    active = get_active_llm()
     return {
-        "channel": config.LLM_CHANNEL,
-        "base_url": base_url,
-        "model": model,
-        "configured": bool(base_url and api_key),
+        "channel": active.slug if active else "none",
+        "provider_name": active.name if active else "",
+        "protocol": active.protocol if active else "",
+        "base_url": active.base_url if active else "",
+        "model": active.default_model if active else "",
+        "configured": bool(status["available"]),
+        "paused": bool(status["paused"]),
+        "reason": status["reason"],
     }
 
 
@@ -100,9 +115,11 @@ TASK_REASONING_OFF: frozenset[TaskKind] = frozenset({
 def get_task_llm(task: TaskKind, **overrides) -> BaseChatModel:
     """按任务类型获取 LLM：默认温度见 TASK_TEMPERATURES，可用关键字覆盖。"""
     params: dict = {"temperature": TASK_TEMPERATURES[task]}
-    # 关闭思考的两种情况：任务本身必须关闭（EXTRACT），或全局开关打开；
+    active = get_active_llm()
+    provider_disable_reasoning = bool(active.disable_reasoning) if active else False
+    # 关闭思考的三种情况：任务本身必须关闭（EXTRACT/FACT/PLAN）、全局开关打开、或供应商级开关打开；
     # overrides 最后合并，故调用方仍可显式传 reasoning_effort 覆盖。
-    if task in TASK_REASONING_OFF or config.LLM_DISABLE_REASONING:
+    if task in TASK_REASONING_OFF or config.LLM_DISABLE_REASONING or provider_disable_reasoning:
         params["reasoning_effort"] = "none"
     params.update(overrides)
     return get_llm(**params)
@@ -119,34 +136,44 @@ def get_llm(
     """统一的 LLM 实例获取工厂函数。
 
     Args:
-        model: 模型 ID；不传时取当前通道（config.LLM_CHANNEL）的默认模型
+        model: 模型 ID；不传时取当前激活供应商的默认模型
         temperature: 采样温度
-        api_key / base_url: 显式覆盖通道配置（默认按 LLM_CHANNEL 解析）
-        model_provider: 仅支持 OpenAI 兼容协议（本通道的 /chat/completions）
+        api_key / base_url: 显式覆盖通道配置（默认按当前激活供应商解析）
+        model_provider: 仅支持 OpenAI 兼容协议（/chat/completions）
         reasoning_effort: 传 "none" 关闭思考模式（强制工具调用场景需要）
     """
+    active = get_active_llm()
     channel_base_url, channel_api_key, channel_model = _resolve_channel()
 
-    model_name = str(model) if model is not None else channel_model
-    resolved_base_url = base_url or channel_base_url
-    resolved_api_key = api_key or channel_api_key
+    model_name = str(model) if model is not None else (channel_model or "deepseek-chat")
+    resolved_base_url = base_url or channel_base_url or "https://api.deepseek.com"
+    # 停机/未配置密钥时给占位串避免启动阶段构造 ChatOpenAI 崩掉；真实对话前由 ensure_ai_available() 拦截
+    resolved_api_key = api_key or channel_api_key or "voyage-unconfigured-placeholder"
 
-    # OpenCode / DeepSeek 通道统一用 reasoning_effort="none" 关闭思考模式。
-    extra_body = {"reasoning_effort": "none"} if reasoning_effort == "none" else None
+    # 合并供应商自定义 extra_body 与 reasoning_effort="none"
+    merged_extra_body: dict = {}
+    if active and active.extra_body:
+        merged_extra_body.update(active.extra_body)
+    if reasoning_effort == "none":
+        merged_extra_body["reasoning_effort"] = "none"
 
-    return init_chat_model(
-        model=model_name,
-        model_provider=model_provider or "openai",
-        api_key=resolved_api_key,
-        base_url=resolved_base_url,
-        temperature=temperature,
-        reasoning_effort=reasoning_effort,
-        extra_body=extra_body,
-        callbacks=[token_counter],          # Token 用量统计回调
-        http_async_client=_http_client,
-        http_client=_sync_http_client,
-        http_socket_options=(),             # 禁用自带传输层，交由自定义客户端控制
-    )
+    init_kwargs: dict = {
+        "model": model_name,
+        "model_provider": model_provider or "openai",
+        "api_key": resolved_api_key,
+        "base_url": resolved_base_url,
+        "temperature": temperature,
+        "reasoning_effort": reasoning_effort,
+        "extra_body": merged_extra_body or None,
+        "callbacks": [token_counter],          # Token 用量统计回调
+        "http_async_client": _http_client,
+        "http_client": _sync_http_client,
+        "http_socket_options": (),             # 禁用自带传输层，交由自定义客户端控制
+    }
+    if active and active.extra_headers:
+        init_kwargs["default_headers"] = dict(active.extra_headers)
+
+    return init_chat_model(**init_kwargs)
 
 
 async def close_http_client() -> None:

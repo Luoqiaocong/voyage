@@ -373,8 +373,161 @@ export async function exportTokenUsageCsv(): Promise<void> {
   await downloadFile('/admin/export/token-usage.csv', 'token-usage.csv')
 }
 
+// ==================== 密钥与 AI 配置 ====================
+export type LlmProtocol = 'opencode' | 'deepseek' | 'openai_compatible'
+
+export interface LlmProviderItem {
+  id: number
+  slug: string
+  name: string
+  protocol: LlmProtocol
+  base_url: string
+  has_api_key: boolean
+  api_key_masked: string
+  default_model: string
+  extra_models: string
+  extra_headers_json: string
+  extra_body_json: string
+  has_extra_fields: boolean
+  disable_reasoning: boolean
+  is_enabled: boolean
+  is_active: boolean
+  is_builtin: boolean
+  note: string
+  updated_at: string
+}
+
+export interface AdminAiStatus {
+  available: boolean
+  paused: boolean
+  reason: 'ok' | 'paused' | 'no_provider'
+  message: string
+  default_message: string
+  active_provider_id: number | null
+  active_provider_name: string | null
+  active_model: string | null
+}
+
+export interface IntegrationFieldItem {
+  key: string
+  group: string
+  label: string
+  is_secret: boolean
+  has_value: boolean
+  source: 'db' | 'env' | 'cleared' | 'empty'
+  masked_value: string
+  plain_value: string
+  placeholder: string
+  hint: string
+}
+
+export interface AdminKeysOverview {
+  can_write: boolean
+  ai_status: AdminAiStatus
+  providers: LlmProviderItem[]
+  integrations: IntegrationFieldItem[]
+}
+
+export interface LlmProviderCreatePayload {
+  name: string
+  slug?: string
+  protocol: LlmProtocol
+  base_url: string
+  api_key: string
+  default_model: string
+  extra_models?: string
+  extra_headers_json?: string
+  extra_body_json?: string
+  disable_reasoning?: boolean
+  is_enabled?: boolean
+  activate?: boolean
+  note?: string
+}
+
+export interface LlmProviderUpdatePayload {
+  name?: string
+  protocol?: LlmProtocol
+  base_url?: string
+  api_key?: string | null
+  clear_api_key?: boolean
+  default_model?: string
+  extra_models?: string
+  extra_headers_json?: string
+  extra_body_json?: string
+  disable_reasoning?: boolean
+  is_enabled?: boolean
+  note?: string
+}
+
+export interface ProviderTestResult {
+  ok: boolean
+  latency_ms: number
+  model: string
+  reply_preview?: string
+  error?: string
+}
+
+export async function getKeysOverview(): Promise<AdminKeysOverview> {
+  return (await http.get('/admin/keys/overview')) as unknown as AdminKeysOverview
+}
+
+export async function createLlmProvider(
+  payload: LlmProviderCreatePayload
+): Promise<LlmProviderItem> {
+  return (await http.post('/admin/keys/providers', payload)) as unknown as LlmProviderItem
+}
+
+export async function updateLlmProvider(
+  id: number,
+  payload: LlmProviderUpdatePayload
+): Promise<LlmProviderItem> {
+  return (await http.patch(`/admin/keys/providers/${id}`, payload)) as unknown as LlmProviderItem
+}
+
+export async function activateLlmProvider(id: number): Promise<LlmProviderItem> {
+  return (await http.post(`/admin/keys/providers/${id}/activate`, {})) as unknown as LlmProviderItem
+}
+
+export async function deleteLlmProvider(id: number): Promise<{ id: number; deleted: boolean }> {
+  return (await http.delete(`/admin/keys/providers/${id}`)) as unknown as {
+    id: number
+    deleted: boolean
+  }
+}
+
+export async function testLlmProvider(id: number): Promise<ProviderTestResult> {
+  return (await http.post(
+    `/admin/keys/providers/${id}/test`,
+    {},
+    { timeout: 25000 }
+  )) as unknown as ProviderTestResult
+}
+
+export async function updateAiStatus(payload: {
+  paused?: boolean
+  message?: string
+}): Promise<AdminAiStatus> {
+  return (await http.patch('/admin/keys/ai-status', payload)) as unknown as AdminAiStatus
+}
+
+export async function updateIntegrations(payload: {
+  values?: Record<string, string>
+  clear_keys?: string[]
+}): Promise<{ integrations: IntegrationFieldItem[] }> {
+  return (await http.put('/admin/keys/integrations', {
+    values: payload.values ?? {},
+    clear_keys: payload.clear_keys ?? []
+  })) as unknown as { integrations: IntegrationFieldItem[] }
+}
+
 /** 审计动作标识 → 中文说明（后端写入的是固定字符串，前端统一翻译） */
 export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'user.role.update': '修改用户角色',
-  'user.status.update': '启用/禁用用户'
+  'user.status.update': '启用/禁用用户',
+  'llm.provider.create': '新增 AI 供应商',
+  'llm.provider.update': '更新 AI 供应商',
+  'llm.provider.activate': '切换主 AI 供应商',
+  'llm.provider.delete': '删除 AI 供应商',
+  'system.ai_status.update': '更新 AI 服务开关/公告',
+  'system.integrations.update': '更新第三方集成密钥'
 }

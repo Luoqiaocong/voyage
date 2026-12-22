@@ -138,6 +138,19 @@ class AgentFactory:
         )
 
     @classmethod
+    def reload(cls) -> None:
+        """热重载主 Agent（后台切换 AI 供应商或修改 Key 后即时生效，无需重启容器）。"""
+        if cls._checkpointer is None:
+            return
+        cls._instance = create_agent(
+            model=get_task_llm(TaskKind.CHAT),
+            tools=AGENT_TOOLS,
+            checkpointer=cls._checkpointer,
+            middleware=AGENT_MIDDLEWARE,
+            system_prompt=SUPERVISOR_PROMPT,
+        )
+
+    @classmethod
     def get_agent(cls) -> CompiledStateGraph:
         if cls._instance is None:
             raise RuntimeError("Agent 尚未初始化！请检查 FastAPI lifespan。")

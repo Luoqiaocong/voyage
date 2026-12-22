@@ -153,3 +153,62 @@ class ConversationStats(BaseModel):
     total_messages: Annotated[int, Field(description="消息总数（会话消息数之和）")]
     avg_messages_per_conversation: Annotated[float, Field(description="平均每会话消息数")]
     top_active_users: Annotated[list[dict], Field(description="会话数最多的用户")]
+
+
+# ==================== 密钥与 AI 配置管理 ====================
+class LlmProviderCreateRequest(BaseModel):
+    """新增 AI 供应商（支持 DeepSeek / OpenCode / 任意 OpenAI 兼容协议）。"""
+
+    name: Annotated[str, Field(min_length=1, max_length=128, description="显示名称")]
+    slug: Annotated[str | None, Field(default=None, max_length=64, description="唯一标识（留空自动生成）")] = None
+    protocol: Annotated[
+        str,
+        Field(default="openai_compatible", description="协议类型：opencode / deepseek / openai_compatible"),
+    ] = "openai_compatible"
+    base_url: Annotated[str, Field(min_length=1, max_length=500, description="接口 Base URL")]
+    api_key: Annotated[str, Field(default="", max_length=1000, description="API Key（加密落库）")] = ""
+    default_model: Annotated[str, Field(min_length=1, max_length=128, description="默认模型 ID")]
+    extra_models: Annotated[str | None, Field(default=None, max_length=2000, description="备选模型（逗号/换行分隔）")] = None
+    extra_headers_json: Annotated[str | None, Field(default=None, max_length=4000, description="额外请求头 JSON 对象")] = None
+    extra_body_json: Annotated[str | None, Field(default=None, max_length=4000, description="额外请求体字段 JSON 对象")] = None
+    disable_reasoning: Annotated[bool, Field(default=False, description="是否强制关闭思考模式")] = False
+    is_enabled: Annotated[bool, Field(default=True, description="是否启用")] = True
+    activate: Annotated[bool, Field(default=False, description="创建后立即设为当前生效通道")] = False
+    note: Annotated[str | None, Field(default=None, max_length=500, description="备注")] = None
+
+
+class LlmProviderUpdateRequest(BaseModel):
+    """编辑 AI 供应商；api_key 为 null 时保留原密文，clear_api_key=true 时清空。"""
+
+    name: Annotated[str | None, Field(default=None, min_length=1, max_length=128)] = None
+    protocol: Annotated[str | None, Field(default=None)] = None
+    base_url: Annotated[str | None, Field(default=None, max_length=500)] = None
+    api_key: Annotated[str | None, Field(default=None, max_length=1000)] = None
+    clear_api_key: Annotated[bool, Field(default=False)] = False
+    default_model: Annotated[str | None, Field(default=None, max_length=128)] = None
+    extra_models: Annotated[str | None, Field(default=None, max_length=2000)] = None
+    extra_headers_json: Annotated[str | None, Field(default=None, max_length=4000)] = None
+    extra_body_json: Annotated[str | None, Field(default=None, max_length=4000)] = None
+    disable_reasoning: Annotated[bool | None, Field(default=None)] = None
+    is_enabled: Annotated[bool | None, Field(default=None)] = None
+    note: Annotated[str | None, Field(default=None, max_length=500)] = None
+
+
+class AiStatusUpdateRequest(BaseModel):
+    """更新 AI 服务暂停开关与「没 Token」调侃公告文案。"""
+
+    paused: Annotated[bool | None, Field(default=None, description="true=开启暂停公告模式")] = None
+    message: Annotated[str | None, Field(default=None, max_length=500, description="对话页展示的调侃提示文案")] = None
+
+
+class IntegrationSettingsUpdateRequest(BaseModel):
+    """批量更新第三方集成密钥（高德 / OAuth / 邮件）。"""
+
+    values: Annotated[
+        dict[str, str],
+        Field(default_factory=dict, description="key -> 新值；敏感项传空串表示不修改（清空请走 clear_keys）"),
+    ] = Field(default_factory=dict)
+    clear_keys: Annotated[
+        list[str],
+        Field(default_factory=list, description="需要删除数据库覆盖项的键名列表（恢复为 .env 兜底或空）"),
+    ] = Field(default_factory=list)
