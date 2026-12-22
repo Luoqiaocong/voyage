@@ -84,13 +84,3 @@ export function resolveCityCover(destination?: string | null, extraText?: string
     sublabel: palette.sublabel,
   }
 }
-
-/** 根据活动名称/描述猜测是否有对应精选景图 */
-export function resolveActivityPhoto(text: string): { image: string; alt: string } | null {
-  for (const rule of PHOTO_RULES) {
-    if (rule.keys.some((k) => text.includes(k))) {
-      return { image: rule.image, alt: rule.alt }
-    }
-  }
-  return null
-}

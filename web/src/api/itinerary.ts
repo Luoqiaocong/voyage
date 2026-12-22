@@ -8,11 +8,12 @@ export interface ItineraryActivity {
   duration_hours: number
   cost: number
   note?: string | null
-  // 地图坐标：后端高德 POI 补齐写回，老行程没有这四个字段
+  // 地图坐标与实景图：后端高德 POI 补齐写回，老行程没有这些字段
   lng?: number | null
   lat?: number | null
   address?: string | null
   poi_id?: string | null
+  photo_url?: string | null
 }
 
 export interface ItineraryDay {

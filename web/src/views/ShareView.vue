@@ -23,6 +23,10 @@ import ThemeToggle from '@/components/ThemeToggle.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { useUserStore } from '@/stores/user'
 import { useUiStore } from '@/stores/ui'
+import {
+  resolveActivityRealPhoto,
+  resolveActivitySymbol
+} from '@/utils/activityVisual'
 import { groupBySlot, sortGroupsBySlot } from '@/utils/messageParse'
 import { preferenceTone } from '@/utils/preferenceTone'
 import { parseTransport } from '@/utils/transportParse'
@@ -108,6 +112,20 @@ async function copyToMine() {
   } finally {
     copying.value = false
   }
+}
+
+const failedPhotos = ref<Set<string>>(new Set())
+
+function onPhotoError(url: string) {
+  if (failedPhotos.value.has(url)) return
+  const next = new Set(failedPhotos.value)
+  next.add(url)
+  failedPhotos.value = next
+}
+
+function activityPhoto(a: ItineraryActivity): string | null {
+  const url = resolveActivityRealPhoto(a)
+  return url && !failedPhotos.value.has(url) ? url : null
 }
 
 function activityCost(a: ItineraryActivity): string {
@@ -287,9 +305,29 @@ onMounted(bootstrap)
               <h4 v-if="grp.label" class="slotgrp__label">{{ grp.label }}</h4>
               <ul class="acts">
                 <li v-for="(a, i) in grp.items" :key="i" class="acts__item">
-                  <span class="badge-kind badge-tag">{{ kindLabel[a.kind] ?? a.kind }}</span>
+                  <div class="acts__media">
+                    <img
+                      v-if="activityPhoto(a)"
+                      :src="activityPhoto(a)!"
+                      :alt="a.name"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      @error="onPhotoError(activityPhoto(a)!)"
+                    />
+                    <div
+                      v-else
+                      class="acts__tile"
+                      :class="`acts__tile--${resolveActivitySymbol(a).tone}`"
+                    >
+                      <span class="acts__emoji" aria-hidden="true">{{ resolveActivitySymbol(a).emoji }}</span>
+                      <span>{{ resolveActivitySymbol(a).label }}</span>
+                    </div>
+                  </div>
                   <div class="acts__body">
-                    <p class="acts__name">{{ a.name }}</p>
+                    <div class="acts__head">
+                      <p class="acts__name">{{ a.name }}</p>
+                      <span class="badge-kind badge-tag">{{ kindLabel[a.kind] ?? a.kind }}</span>
+                    </div>
                     <p class="acts__desc">{{ a.description }}</p>
                     <p class="acts__meta">
                       <span v-if="a.duration_hours">约 {{ a.duration_hours }} 小时</span>
@@ -565,13 +603,50 @@ onMounted(bootstrap)
 .acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .acts__item {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
+  grid-template-columns: 88px 1fr;
+  gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
+  align-items: start;
 }
+.acts__media {
+  width: 88px;
+  height: 66px;
+  border-radius: 9px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.acts__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.acts__tile {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: var(--primary-soft);
+  color: var(--prim);
+}
+.acts__tile--restaurant { background: rgba(245, 158, 11, 0.12); color: #b45309; }
+.acts__tile--hotel { background: rgba(15, 118, 110, 0.12); color: #0f766e; }
+.acts__tile--transport { background: rgba(2, 132, 199, 0.12); color: #0369a1; }
+.acts__tile--rest { background: var(--panel2); color: var(--text2); }
+:root[data-theme='dark'] .acts__tile--restaurant { color: #fbbf24; }
+:root[data-theme='dark'] .acts__tile--hotel { color: #5eead4; }
+:root[data-theme='dark'] .acts__tile--transport { color: #38bdf8; }
+.acts__emoji { font-size: 1.45rem; line-height: 1; }
+.acts__body { min-width: 0; }
+.acts__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .acts__name { font-weight: 600; font-size: 0.95rem; }
 .acts__desc { font-size: 0.83rem; color: var(--text2); margin-top: 3px; line-height: 1.6; }
 .acts__meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: 0.8rem; color: var(--text3); }
@@ -605,7 +680,8 @@ onMounted(bootstrap)
   .share__actions { flex-wrap: wrap; }
   .ov { grid-template-columns: 1fr; }
   .share__form { flex-direction: column; }
-  .acts__item { grid-template-columns: 1fr; gap: 6px; }
+  .acts__item { grid-template-columns: 72px 1fr; gap: 10px; }
+  .acts__media { width: 72px; height: 56px; }
   .share__day-head { align-items: flex-start; }
 }
 </style>

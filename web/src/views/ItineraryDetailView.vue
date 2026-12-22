@@ -22,7 +22,12 @@ import { useUiStore } from '@/stores/ui'
 import { groupBySlot, sortGroupsBySlot } from '@/utils/messageParse'
 import { preferenceTone } from '@/utils/preferenceTone'
 import { parseTransport } from '@/utils/transportParse'
-import { resolveActivityPhoto, resolveCityCover } from '@/utils/cityCover'
+import {
+  needsMapOrPhotoEnrich,
+  resolveActivityRealPhoto,
+  resolveActivitySymbol
+} from '@/utils/activityVisual'
+import { resolveCityCover } from '@/utils/cityCover'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,7 +56,17 @@ const dateRangeText = computed(() => {
   return first || ''
 })
 
-/** 按天归组，并为每条活动预先解析可选实景图与图标，避免模板重复计算 */
+/** 记录加载失败的外链实景图，自动降级为语义符号卡片，绝不出现裂图 */
+const failedPhotos = ref<Set<string>>(new Set())
+
+function onPhotoError(url: string) {
+  if (failedPhotos.value.has(url)) return
+  const next = new Set(failedPhotos.value)
+  next.add(url)
+  failedPhotos.value = next
+}
+
+/** 按天归组，并为每条活动预先解析真实高德实景图与语义符号兜底 */
 const groupedDays = computed(() =>
   (detail.value?.plan.daily_plans ?? []).map((day) => ({
     day,
@@ -59,11 +74,15 @@ const groupedDays = computed(() =>
       groupBySlot(day.activities, (a: ItineraryActivity) => a.time_slot)
     ).map((grp) => ({
       ...grp,
-      enriched: grp.items.map((act) => ({
-        act,
-        photo: resolveActivityPhoto(`${act.name} ${act.description}`),
-        icon: kindIcon[act.kind] ?? 'compass'
-      }))
+      enriched: grp.items.map((act) => {
+        const rawUrl = resolveActivityRealPhoto(act)
+        const photoUrl = rawUrl && !failedPhotos.value.has(rawUrl) ? rawUrl : null
+        return {
+          act,
+          photoUrl,
+          symbol: resolveActivitySymbol(act)
+        }
+      })
     }))
   }))
 )
@@ -151,14 +170,6 @@ const kindLabel: Record<string, string> = {
   rest: '休整'
 }
 
-const kindIcon: Record<string, string> = {
-  attraction: 'compass',
-  restaurant: 'spark',
-  hotel: 'bed',
-  transport: 'train',
-  rest: 'clock'
-}
-
 const exportTools = [
   { key: 'ics' as const, label: '日历文件 (.ics)', hint: '导入手机日历，自动带时段提醒', icon: 'clock' },
   { key: 'md' as const, label: 'Markdown 文档', hint: '纯文本格式，方便粘贴到笔记软件', icon: 'edit' },
@@ -222,11 +233,8 @@ onMounted(async () => {
     detail.value = await getItinerary(id)
     activeDayNo.value = detail.value.plan.daily_plans?.[0]?.day_no ?? 1
     syncEdit()
-    // 缺坐标时静默补齐（后端写回缓存）；失败不打扰，地图自动不渲染
-    const missing = (detail.value.plan.daily_plans ?? []).some((d) =>
-      (d.activities ?? []).some((a) => a.kind !== 'rest' && (a.lng == null || a.lat == null))
-    )
-    if (missing) {
+    // 缺坐标或实景图时静默补齐（后端写回缓存）；失败不打扰，卡片自动走语义符号兜底
+    if (needsMapOrPhotoEnrich(detail.value.plan)) {
       const enriched = await enrichItineraryMap(id)
       if (enriched) detail.value = enriched
     }
@@ -667,14 +675,16 @@ function cancelEdit() {
                     <article class="tl-card">
                       <div class="tl-media">
                         <img
-                          v-if="item.photo"
-                          :src="item.photo.image"
-                          :alt="item.photo.alt"
+                          v-if="item.photoUrl"
+                          :src="item.photoUrl"
+                          :alt="item.act.name"
                           loading="lazy"
+                          referrerpolicy="no-referrer"
+                          @error="onPhotoError(item.photoUrl)"
                         />
-                        <div v-else class="tl-media__tile" :class="`tile--${item.act.kind}`">
-                          <TravelIcon :name="item.icon" :size="24" />
-                          <span>{{ kindLabel[item.act.kind] || '活动' }}</span>
+                        <div v-else class="tl-media__tile" :class="`tile--${item.symbol.tone}`">
+                          <span class="tl-media__emoji" aria-hidden="true">{{ item.symbol.emoji }}</span>
+                          <span>{{ item.symbol.label }}</span>
                         </div>
                       </div>
 
@@ -1434,6 +1444,10 @@ function cancelEdit() {
   font-weight: 600;
   background: var(--primary-soft);
   color: var(--prim);
+}
+.tl-media__emoji {
+  font-size: 1.75rem;
+  line-height: 1;
 }
 .tile--restaurant { background: rgba(245, 158, 11, 0.12); color: #b45309; }
 .tile--hotel { background: rgba(15, 118, 110, 0.12); color: #0f766e; }

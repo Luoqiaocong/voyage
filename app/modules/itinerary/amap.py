@@ -23,6 +23,9 @@ from app.config import config
 POI_SEARCH_URL = "https://restapi.amap.com/v5/place/text"
 GEOCODE_URL = "https://restapi.amap.com/v3/geocode/geo"
 MAX_DISTANCE_KM = 80.0
+# 仅这三类活动展示高德实景图；交通/休整改由前端用语义符号卡片呈现，避免高铁贴景点图。
+PHOTO_KINDS = frozenset({"attraction", "restaurant", "hotel"})
+_SEARCH_ERROR = object()
 
 # 泛词：不是具体地点，搜了也只会标到莫名其妙的地方。
 _GENERIC_WORDS = (
@@ -38,13 +41,41 @@ def is_generic_name(name: str) -> bool:
     return any(w in text for w in _GENERIC_WORDS)
 
 
+def normalize_photo_url(raw: Any) -> str | None:
+    """规范化高德实景图 URL：只接受 http(s)，统一升级 https 避免页面混合内容拦截。"""
+    if not isinstance(raw, str):
+        return None
+    url = raw.strip()
+    if url.startswith("http://"):
+        return "https://" + url[len("http://"):]
+    if url.startswith("https://"):
+        return url
+    return None
+
+
+def extract_photo_url(poi: dict[str, Any]) -> str:
+    """从高德 POI photos 字段挑第一张有效实景图；无图返回空串作为已查询标记。"""
+    photos = poi.get("photos")
+    if not isinstance(photos, list):
+        return ""
+    for item in photos:
+        if not isinstance(item, dict):
+            continue
+        url = normalize_photo_url(item.get("url"))
+        if url:
+            return url
+    return ""
+
+
 def should_enrich(activity: dict[str, Any]) -> bool:
-    """该活动是否需要补坐标：已有坐标、rest、泛词都跳过。"""
-    if activity.get("lng") is not None and activity.get("lat") is not None:
-        return False
+    """该活动是否需要高德补齐：缺坐标，或（景点/美食/住宿）尚未查过实景图。"""
     if activity.get("kind") == "rest":
         return False
-    return not is_generic_name(str(activity.get("name") or ""))
+    if is_generic_name(str(activity.get("name") or "")):
+        return False
+    missing_coords = activity.get("lng") is None or activity.get("lat") is None
+    missing_photo = activity.get("kind") in PHOTO_KINDS and activity.get("photo_url") is None
+    return missing_coords or missing_photo
 
 
 def haversine_km(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
@@ -66,7 +97,7 @@ def parse_location(location: str) -> tuple[float, float] | None:
 
 
 def pick_poi(pois: list[dict], center: tuple[float, float] | None) -> dict | None:
-    """从 POI 结果里挑第一个坐标合法且离城市中心不超 80km 的。"""
+    """从 POI 结果里挑第一个坐标合法且离城市中心不超 80km 的，顺带提取实景图。"""
     for poi in pois or []:
         loc = parse_location(poi.get("location") or "")
         if loc is None:
@@ -78,6 +109,7 @@ def pick_poi(pois: list[dict], center: tuple[float, float] | None) -> dict | Non
             "lat": loc[1],
             "address": (poi.get("address") or None) if isinstance(poi.get("address"), str) else None,
             "poi_id": poi.get("id") or None,
+            "photo_url": extract_photo_url(poi),
         }
     return None
 
@@ -112,6 +144,7 @@ async def search_poi(
         "region": destination,
         "city_limit": "true",
         "page_size": 5,
+        "show_fields": "photos",
     })
     if str(data.get("status")) != "1":
         return None
@@ -163,12 +196,12 @@ async def enrich_plan(plan: dict[str, Any], search: SearchFn | None = None) -> t
             # 高德个人免费版 POI 搜索 QPS 上限为 3，限制并发并平滑节奏防 CUQPS_HAS_EXCEEDED_THE_LIMIT
             sem = asyncio.Semaphore(2)
 
-            async def _search(name: str, dest: str) -> dict | None:
+            async def _search(name: str, dest: str) -> Any:
                 async with sem:
                     try:
                         return await search_poi(client, key, name, dest, center)
                     except Exception:
-                        return None
+                        return _SEARCH_ERROR
                     finally:
                         await asyncio.sleep(0.38)
 
@@ -182,7 +215,22 @@ async def enrich_plan(plan: dict[str, Any], search: SearchFn | None = None) -> t
 
     filled = 0
     for target, result in zip(targets, results):
-        if result:
-            target.update(result)
+        if result is _SEARCH_ERROR:
+            continue
+        wants_photo = target.get("kind") in PHOTO_KINDS
+        if isinstance(result, dict):
+            changed = False
+            for field in ("lng", "lat", "address", "poi_id"):
+                if result.get(field) is not None and target.get(field) is None:
+                    target[field] = result[field]
+                    changed = True
+            if wants_photo and target.get("photo_url") is None:
+                target["photo_url"] = normalize_photo_url(result.get("photo_url")) or ""
+                changed = True
+            if changed:
+                filled += 1
+        elif result is None and wants_photo and target.get("photo_url") is None:
+            # 高德明确查无匹配 POI：写空串落库，避免后续打开页面反复请求高德
+            target["photo_url"] = ""
             filled += 1
     return new_plan, filled
