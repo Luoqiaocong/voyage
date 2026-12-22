@@ -30,12 +30,21 @@ interface MapPoint {
   poiId?: string | null
 }
 
-const KIND_COLOR: Record<string, string> = {
-  attraction: '#1d6fe0',
-  restaurant: '#f59e0b',
-  hotel: '#16a34a',
-  transport: '#0284c7',
-  rest: '#64748b'
+// 按天配色（浅色/深色高德底图都保持高区分度；超过 8 天按天号循环）
+const DAY_COLORS = [
+  '#2563eb', // Day 1 湛蓝
+  '#0d9488', // Day 2 翠青
+  '#ea580c', // Day 3 暖橙
+  '#7c3aed', // Day 4 紫罗兰
+  '#db2777', // Day 5 玫瑰红
+  '#4f46e5', // Day 6 靛蓝
+  '#ca8a04', // Day 7 琥珀黄
+  '#0891b2'  // Day 8 青蓝
+]
+
+function dayColor(dayNo: number): string {
+  const idx = Math.max(0, dayNo - 1) % DAY_COLORS.length
+  return DAY_COLORS[idx]
 }
 
 const points = computed<MapPoint[]>(() => {
@@ -118,8 +127,9 @@ function escHtml(s: string): string {
 
 function openPointInfo(AMap: any, p: MapPoint) {
   if (!map || !AMap) return
+  const color = dayColor(p.dayNo)
   const info = new AMap.InfoWindow({
-    content: `<div class="amap-info"><b>${escHtml(p.name)}</b>${
+    content: `<div class="amap-info"><div class="amap-info__head"><span class="amap-info__day" style="background:${color}">Day ${p.dayNo}</span><b>${escHtml(p.name)}</b></div>${
       p.address ? `<p>${escHtml(p.address)}</p>` : ''
     }<a href="${navUrl(p)}" target="_blank" rel="noopener">高德导航</a></div>`,
     offset: new AMap.Pixel(0, -18)
@@ -156,26 +166,26 @@ async function render() {
     map.remove(overlays)
     overlays = []
     const pts = visiblePoints.value
-    // 按天折线（全部模式下每天一条，避免跨天乱连）
+    // 按天折线（全部模式下每天一条，各用当天主色区分）
     for (const dayNo of [...new Set(pts.map((p) => p.dayNo))]) {
       const dayPts = pts.filter((p) => p.dayNo === dayNo)
       if (dayPts.length < 2) continue
       const line = new AMap.Polyline({
         path: dayPts.map((p) => [p.lng, p.lat]),
-        strokeColor: '#1d6fe0',
+        strokeColor: dayColor(dayNo),
         strokeWeight: 4,
-        strokeOpacity: 0.75,
+        strokeOpacity: 0.8,
         showDir: true,
         lineJoin: 'round'
       })
       overlays.push(line)
     }
     for (const p of pts) {
-      const color = KIND_COLOR[p.kind] ?? '#1d6fe0'
+      const color = dayColor(p.dayNo)
       const active = props.activeKey === p.key
       const marker = new AMap.Marker({
         position: [p.lng, p.lat],
-        title: p.name,
+        title: `Day ${p.dayNo} · ${p.name}`,
         content: `<div class="amap-pin${active ? ' is-active' : ''}" style="background:${color}">${p.index}</div>`,
         offset: new AMap.Pixel(-14, -14)
       })
@@ -220,15 +230,16 @@ onUnmounted(() => {
           type="button"
           class="imap__day"
           :class="{ 'is-active': selectedDay === d }"
+          :style="{ '--day-color': dayColor(d) }"
           @click="selectedDay = d"
-        >Day {{ d }}</button>
+        ><span class="imap__dot" :style="{ background: dayColor(d) }" aria-hidden="true"></span>Day {{ d }}</button>
       </div>
     </header>
     <div ref="mapEl" class="imap__canvas"></div>
     <ul class="imap__list">
       <li v-for="p in visiblePoints" :key="p.key">
         <button type="button" class="imap__item" @click="focusPoint(p)">
-          <span class="imap__no" :style="{ background: KIND_COLOR[p.kind] ?? '#1d6fe0' }">{{ p.index }}</span>
+          <span class="imap__no" :style="{ background: dayColor(p.dayNo) }">{{ p.index }}</span>
           <span class="imap__name">{{ p.name }}</span>
         </button>
         <a class="imap__nav" :href="navUrl(p)" target="_blank" rel="noopener">导航</a>
@@ -246,11 +257,20 @@ onUnmounted(() => {
 .imap__title { font-size: 1rem; font-weight: 700; }
 .imap__days { display: flex; flex-wrap: wrap; gap: 6px; }
 .imap__day {
+  display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 12px; border-radius: 999px; font-size: 0.8rem;
   border: 1px solid var(--border); background: var(--panel); color: var(--text2);
-  cursor: pointer;
+  cursor: pointer; transition: border-color 0.15s, background-color 0.15s, color 0.15s;
 }
-.imap__day.is-active { background: var(--primary-soft); color: var(--prim); border-color: transparent; }
+.imap__day.is-active {
+  background: color-mix(in srgb, var(--day-color, var(--prim)) 14%, transparent);
+  color: var(--day-color, var(--prim));
+  border-color: color-mix(in srgb, var(--day-color, var(--prim)) 38%, transparent);
+  font-weight: 600;
+}
+.imap__dot {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+}
 .imap__canvas { height: 380px; border-radius: 14px; overflow: hidden; }
 .imap__list {
   list-style: none; margin: 12px 0 0; padding: 0;
@@ -283,5 +303,10 @@ onUnmounted(() => {
 }
 .amap-pin.is-active { transform: scale(1.25); }
 .amap-info { font-size: 13px; line-height: 1.5; }
+.amap-info__head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.amap-info__day {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+  color: #fff; font-size: 11px; font-weight: 700; line-height: 1.4; flex: none;
+}
 .amap-info p { color: #666; margin: 2px 0; }
 </style>
