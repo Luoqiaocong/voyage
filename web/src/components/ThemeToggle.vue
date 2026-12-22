@@ -35,8 +35,8 @@ const { isDark, toggleTheme } = useTheme()
   height: 36px;
   padding: 3px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.56);
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
   cursor: pointer;
   flex-shrink: 0;

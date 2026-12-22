@@ -452,13 +452,13 @@ onUnmounted(() => {
   padding: 0 12px 0 20px;
   height: 54px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.52);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.62);
   box-shadow:
-    0 4px 20px rgba(15, 23, 42, 0.06),
-    0 1px 2px rgba(15, 23, 42, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 24px rgba(15, 23, 42, 0.06);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -466,18 +466,20 @@ onUnmounted(() => {
   transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
 }
 .nav--scrolled .nav__inner {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.72);
   box-shadow:
-    0 8px 28px rgba(15, 23, 42, 0.09),
-    0 1px 2px rgba(15, 23, 42, 0.05);
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 28px rgba(15, 23, 42, 0.09);
 }
 :root[data-theme='dark'] .nav__inner {
-  background: rgba(18, 22, 33, 0.86);
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  background: rgba(18, 22, 33, 0.48);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 28px rgba(0, 0, 0, 0.36);
 }
 :root[data-theme='dark'] .nav--scrolled .nav__inner {
-  background: rgba(18, 22, 33, 0.94);
+  background: rgba(18, 22, 33, 0.68);
 }
 
 /* 左侧品牌标识 */
