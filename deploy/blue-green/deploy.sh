@@ -112,6 +112,13 @@ echo "==> [5/6] 无缝切换 nginx 上游至 backend-${NEXT} 并热更前端..."
 # 原子写入 upstream.inc（原地覆写避免替换 inode 导致 Docker bind mount 读到旧文件）
 printf 'server backend-%s:8000;\n' "$NEXT" > "$UPSTREAM_FILE"
 dc up -d --no-deps web
+# 若 voyage-web 刚重建，等待 docker-entrypoint envsubst 与 nginx 写入 /run/nginx.pid
+for _ in $(seq 1 20); do
+  if docker exec voyage-web sh -c '[ -s /run/nginx.pid ]' 2>/dev/null; then
+    break
+  fi
+  sleep 0.5
+done
 docker exec voyage-web nginx -t
 docker exec voyage-web nginx -s reload
 echo "    流量已切至 backend-${NEXT} ✅"
