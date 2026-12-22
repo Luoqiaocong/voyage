@@ -76,6 +76,16 @@ const visiblePoints = computed(() =>
     : points.value.filter((p) => p.dayNo === selectedDay.value)
 )
 
+const groupedVisiblePoints = computed(() => {
+  const groups = new Map<number, MapPoint[]>()
+  for (const p of visiblePoints.value) {
+    const list = groups.get(p.dayNo) ?? []
+    list.push(p)
+    groups.set(p.dayNo, list)
+  }
+  return [...groups.entries()].map(([dayNo, items]) => ({ dayNo, items }))
+})
+
 const amapKey = (import.meta.env.VITE_AMAP_JS_KEY as string | undefined)?.trim()
 const enabled = computed(() => Boolean(amapKey) && points.value.length > 0)
 
@@ -236,15 +246,33 @@ onUnmounted(() => {
       </div>
     </header>
     <div ref="mapEl" class="imap__canvas"></div>
-    <ul class="imap__list">
-      <li v-for="p in visiblePoints" :key="p.key">
-        <button type="button" class="imap__item" @click="focusPoint(p)">
-          <span class="imap__no" :style="{ background: dayColor(p.dayNo) }">{{ p.index }}</span>
-          <span class="imap__name">{{ p.name }}</span>
+    <div class="imap__groups">
+      <div
+        v-for="group in groupedVisiblePoints"
+        :key="group.dayNo"
+        class="imap__group"
+      >
+        <button
+          type="button"
+          class="imap__group-tag"
+          :style="{ '--day-color': dayColor(group.dayNo) }"
+          :title="selectedDay === group.dayNo ? '点击查看全部天数' : `只看 Day ${group.dayNo}`"
+          @click="selectedDay = selectedDay === group.dayNo ? 'all' : group.dayNo"
+        >
+          <span class="imap__dot" :style="{ background: dayColor(group.dayNo) }" aria-hidden="true"></span>
+          <span>Day {{ group.dayNo }}：</span>
         </button>
-        <a class="imap__nav" :href="navUrl(p)" target="_blank" rel="noopener">导航</a>
-      </li>
-    </ul>
+        <ul class="imap__list">
+          <li v-for="p in group.items" :key="p.key">
+            <button type="button" class="imap__item" @click="focusPoint(p)">
+              <span class="imap__no" :style="{ background: dayColor(p.dayNo) }">{{ p.index }}</span>
+              <span class="imap__name">{{ p.name }}</span>
+            </button>
+            <a class="imap__nav" :href="navUrl(p)" target="_blank" rel="noopener">导航</a>
+          </li>
+        </ul>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -272,9 +300,22 @@ onUnmounted(() => {
   width: 8px; height: 8px; border-radius: 50%; flex: none;
 }
 .imap__canvas { height: 380px; border-radius: 14px; overflow: hidden; }
+.imap__groups { margin-top: 12px; display: flex; flex-direction: column; }
+.imap__group {
+  display: grid; grid-template-columns: 74px 1fr; align-items: start; gap: 10px;
+  padding: 8px 0;
+}
+.imap__group + .imap__group { border-top: 1px dashed var(--border); }
+.imap__group-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 0; border: none; background: none;
+  font-size: 0.84rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+  color: var(--day-color); text-align: left;
+}
+.imap__group-tag:hover { opacity: 0.8; }
 .imap__list {
-  list-style: none; margin: 12px 0 0; padding: 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px;
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 12px;
 }
 .imap__list li { display: flex; align-items: center; gap: 8px; }
 .imap__item {
@@ -289,7 +330,11 @@ onUnmounted(() => {
 }
 .imap__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imap__nav { flex: none; font-size: 0.78rem; color: var(--prim); }
-@media (max-width: 720px) { .imap__canvas { height: 300px; } }
+@media (max-width: 720px) {
+  .imap__canvas { height: 300px; }
+  .imap__group { grid-template-columns: 1fr; gap: 4px; }
+  .imap__group-tag { justify-self: start; }
+}
 </style>
 
 <style>
