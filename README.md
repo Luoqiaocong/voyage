@@ -2,79 +2,94 @@
 
 # 🌏 Voyage AI — 智能旅行规划平台
 
-**说一句话，得到一份可执行、可核验、可分享的旅行日程**
+**说一句话，得到一份可执行、可核验、带互动地图路书与实景配图的旅行日程**
 
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.141+-009688.svg)](https://fastapi.tiangolo.com/)
-[![Vue 3](https://img.shields.io/badge/Vue-3-42B883.svg)](https://vuejs.org/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-v.hiseven.cn-2563eb?style=flat-square&logo=googlechrome&logoColor=white)](https://v.hiseven.cn)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.141+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Vue 3](https://img.shields.io/badge/Vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org/)
+[![Docker](https://img.shields.io/badge/Docker-Blue--Green-2496ED?style=flat-square&logo=docker&logoColor=white)](./deploy/blue-green/README.md)
 
+[🌐 在线体验](https://v.hiseven.cn) · [✨ 功能亮点](#-核心能力一览) · [🚀 快速部署](#-快速开始) · [🛠️ 后台与密钥中心](#%EF%B8%8F-管理后台与密钥中心)
+
+</div>
+
+---
+
+## 📸 界面预览（线上真实截图）
+
+### 首页实景 · 空气感半透明悬浮导航
+![Voyage AI 首页实景](docs/screenshots/home-hero.png)
+
+### 智能对话规划 · 实时车次比选与灵动岛导航
+![Voyage AI 智能对话规划](docs/screenshots/chat.png)
+
+### 互动地图路书 · 多日分色路线与一键导航
+![Voyage AI 高德互动地图路书](docs/screenshots/itinerary-map.png)
+
+### 结构化行程详情 · 真实 POI 实景图与三栏总览
+![Voyage AI 行程详情与实景时间线](docs/screenshots/itinerary-timeline.png)
+
+### 移动端自适应体验
+<div align="center">
+  <img src="docs/screenshots/mobile-home.png" alt="Voyage AI 手机端实景" width="320" />
 </div>
 
 ---
 
 ## 📌 这是什么
 
-Voyage AI 是一个**对话式的旅行规划平台**。你用自然语言描述出行需求（去哪、几天、预算、偏好），它实时查询车次、天气与目的地信息，最后生成一份**按天排布、可编辑、可分享**的行程。
+Voyage AI 是一个**对话式多 Agent 智能旅行规划平台**。用自然语言描述想去哪、玩几天、预算多少，系统会自动调用真实数据工具核查车次、天气与目的地信息，最终生成一份**按天分时段排布、带高德互动地图路书、支持在线编辑与公开分享**的可执行行程。
 
-与「通用聊天机器人」的区别在于三点：
+与「通用聊天机器人」的区别在于四点：
 
-- **数据是查来的，不是编的** —— 车次、票价、天气走实时查询，并会横向比选给出备选，而不是只给一个答案。
-- **结果能落到行程里** —— 对话中生成的方案可一键提取为结构化行程，之后随时编辑、导出或分享。
-- **它会记住你** —— 常住城市、已去过的目的地、出行节奏与预算习惯会沉淀为长期偏好，下次规划自动带上。
+- **数据是查来的，不是编的** —— 12306 实时车次票价、目的地天气与景点攻略全部实时工具查询，多方案横向比选。
+- **结果能落到互动路书里** —— 对话方案可一键提取为结构化行程，自动补全高德 POI 坐标与实景图，按天着色生成互动地图路线，一键唤起导航。
+- **它会越来越懂你** —— 基于 IP 自动识别参考出发城市，并结合透明可控的长期记忆沉淀你的出行习惯、常住地与节奏偏好。
+- **生产级可运维** —— 内置数据库加密密钥库（免 SSH 改 `.env`）、AI 没 Token 温馨打烊硬熔断、蓝绿零中断发布与全端响应式体验。
 
 ---
 
-## ✨ 功能一览
+## ✨ 核心能力一览
 
-### 🗣️ 智能对话规划
+### 🗣️ 智能多 Agent 对话规划
 
-- **流式回答**：内容边生成边呈现，不必等待整段完成。
-- **可见的执行过程**：查询了哪些数据、每一步进行到哪，以步骤时间线呈现，而不是黑盒等待。
-- **实时数据查询**：高铁/火车车次与票价、目的地天气与穿衣建议、景点与酒店的横向比选。
-- **结构化呈现**：车次票价等多列信息以表格渲染，行程按「天 + 时段」组织，而非大段文字。
-- **打断与追问**：生成中可随时停止；支持多轮追问，上下文连续。
-- **语音输入**：移动端可直接说话描述需求（浏览器支持时提供）。
-- **快捷提问**：根据当前对话内容动态推荐下一步可以问什么。
+- **流式输出 & 后台续接**：SSE 流式呈现 + 服务端后台任务托管，切页面或刷新不断线，返回自动续接进度。
+- **透明执行时间线**：每一步工具调用（查车次、查天气、查攻略）状态与结果清晰可见，告别黑盒等待。
+- **自动识别出发城市**：基于高德 `/v3/ip` + 24h Redis 缓存自动识别出发地，推荐更贴合本地的默认提问与出发方案（无需浏览器定位授权弹窗）。
+- **舒适长文阅读交互**：向上翻阅方案时底部输入框自动收缩为迷你胶囊，对话页与行程页导航栏自动收起为「灵动岛」胶囊，释放最大阅读空间。
+- **语音输入与上下文追问**：支持语音描述需求，根据当前对话动态推荐下一步快捷追问。
 
-### 🧳 行程管理
+### 🗺️ 结构化行程 · 高德互动地图路书 · 实景配图
 
-- **一键提取**：把对话里聊出的方案保存为正式行程。
-- **完整编辑**：按天调整活动、住宿、交通与备注。
-- **多种导出**：日历文件（.ics）、Markdown、打印友好版。
-- **分享协作**：生成带访问密码的分享链接，可控制是否允许对方复制、是否允许编辑。
-- **公开访问页**：访客无需注册即可查看分享的行程。
+- **一键提取与完整编辑**：将多轮对话结果沉淀为按天/时段组织的结构化行程，支持在线增删改活动、交通、住宿、预算与提醒。
+- **高德互动地图路书**：按天分配独立色系绘制路线轨迹与编号气泡，支持按天筛选联动、点击定位点、一键跳转高德导航；前端安全密钥走同源 Nginx 代理，不暴露明文密钥。
+- **真实 POI 实景图 + 语义图标兜底**：自动拉取高德 POI 真实照片并升级 HTTPS，无图或加载失败时平滑降级为高颜值语义 Emoji 卡片（交通与休息时段保持清爽无误配）。
+- **多格式导出 & 协作分享**：支持 **PDF（打印友好版）**、**Markdown**、**日历文件（`.ics`）** 导出；支持生成加密/免密公开分享链接，访客免登录即可查看完整行程与地图路书。
 
-### 👤 账号与偏好
+### 👤 账号体系与长期记忆
 
-- 邮箱验证码注册与登录，支持密码找回。
-- 第三方登录（微信 / Apple / Google，按环境启用）。
-- 个人资料与头像、密码修改、账号注销。
-- **长期记忆**：平台自动沉淀你的出行偏好，并可在「记忆」面板查看、修改、停用或删除每一条 —— 记忆对你完全透明可控。
+- **多元认证**：邮箱验证码注册/登录/找回密码 + **LINUX DO / GitHub / Google** 三方 OAuth 登录（首登支持无痛补绑真实邮箱与安全密码）。
+- **透明可控的长期记忆**：AI 自动沉淀你的偏好与常住地，个人中心随时查看、编辑、停用或删除每一条记忆。
 
-### 🌓 使用体验
+### 🌓 界面质感与全端响应式
 
-- 明暗双主题，跟随系统并可手动切换。
-- 全站响应式，桌面与移动端均可用。
-- 无障碍支持：键盘可完成全部操作，图标按钮均带无障碍名称。
+- **空气感半透明悬浮导航栏**：首页钉在实景大图顶部自然随屏划走，对话页与行程页自动收起为顶部居中「灵动岛」胶囊，悬停/点击即刻展开。
+- **真实拨动明暗主题开关**：浅色/深色双主题自由切换，滑块真实弹性平移。
+- **手机端深度适配**：全面屏 `100dvh` + `viewport-fit=cover` 安全区适配、防 iOS 输入框自动放大、移动端抽屉一键直达「个人资料 / 管理台 / 主题切换」。
 
-### 🛠️ 管理后台
+### 🛠️ 管理后台与密钥中心
 
-面向管理员的独立后台，包含：
+融合 Shadcn/Linear 极简质感与 SoybeanAdmin 效率布局（可折叠分组侧栏、多页签栏、实时 AI 状态胶囊、一键刷新、移动端抽屉适配）：
 
-| 页面 | 你能看到什么 |
+| 模块 | 核心能力 |
 |---|---|
-| **概览** | 今日 Token 消耗、新增与活跃用户、累计会话；各项相对昨日的涨跌（具体数目 + 百分比）；增长与消耗趋势图；模型用量分布与成本估算；系统健康状态（Redis / 数据库 / 模型通道），异常时提供一键重新检测与排查命令 |
-| **运行指标** | 对话量、工具调用次数与耗时分位、缓存命中率、结构化提取路径与通过率、错误率；可切换近 7/30 天趋势 |
-| **用户管理** | 用户列表与详情、角色调整、启用/停用、导出 CSV |
-| **会话洞察** | 用户活跃排行（按会话数 / 按当日消息数）、Token 用量排行；平均每会话消息数 |
-| **审计日志** | 管理端写操作的完整留痕（谁、何时、对谁、改了什么） |
-
-管理后台有两个角色：
-
-- **超级管理员** —— 可读写，能调整角色与状态。
-- **普通管理员** —— **只读**：可查看全部数据与报表，但不能做任何修改。
-
-> **隐私边界（重要）**：管理后台只展示**聚合数据与账号信息**，**不展示任何对话内容与会话标题**；审计日志中的操作者只显示角色，不显示邮箱。用户对他人的对话内容与自己的记忆数据均保持不可见。
+| **控制台总览** | 欢迎横幅、核心 KPI（今日 Token 消耗、新增/活跃用户、累计会话与行程）、较昨日涨跌、增长与用量趋势图、系统健康状态（PostgreSQL / Redis / AI 通道） |
+| **密钥与 AI 配置** | 数据库 **Fernet 加密密钥库**：在线增删改查任意 OpenAI 兼容协议供应商（内置 OpenCode / DeepSeek，支持可选自定义请求头与 Body）、一键连通性测试与热切换；支持**「没 Token 打烊模式」**（前后端硬熔断返回 HTTP 503，温馨公告提示且不影响已有行程与历史记录查看）；统一托管高德、OAuth 与发信密钥 |
+| **运行指标** | 对话量、工具调用耗时与命中率、结构化提取通过率、近 7/30 天趋势对比 |
+| **用户管理** | 成员检索、角色权限调整（超级管理员可读写 / 普通管理员只读）、账号启停、CSV 导出 |
+| **会话洞察** | 活跃排行与 Token 用量排行（严格隐私边界，不展示任何对话内容与会话标题） |
+| **审计日志** | 管理端写操作全链路事务留痕 |
 
 ---
 
@@ -85,182 +100,123 @@ Voyage AI 是一个**对话式的旅行规划平台**。你用自然语言描述
 前置条件：已安装 Docker 与 Docker Compose。
 
 ```bash
-git clone <仓库地址> voyage && cd voyage
+git clone https://github.com/Luoqiaocong/voyage.git && cd voyage
 cp .env.example .env
-# 编辑 .env，至少填入下面「必填项」一节列出的密钥
+# 编辑 .env，填写下方必填项
 docker compose up -d --build
 ```
 
-启动后访问 `http://<服务器地址>/`（默认 80 端口，可用 `WEB_PORT=8080` 改为其他端口）。
+启动后访问 `http://<服务器地址>/`（默认 80 端口，可通过 `WEB_PORT=8080` 修改）。
 
-一条命令会拉起四个服务，**数据库与缓存都在容器内，无需任何额外准备**：
+一条命令自动拉起四个容器，**只有 `web` 对外暴露端口，同源反代免跨域**：
 
 | 服务 | 作用 |
 |---|---|
-| `web` | 前端页面，并把接口请求反向代理到后端 |
-| `backend` | 应用服务，首次启动自动建表 |
-| `postgres` | 业务数据与会话记录，数据卷持久化 |
-| `redis` | 验证码、登录会话、限流、用量统计与工具缓存 |
+| `web` | Vue 3 前端静态站点 + Nginx 反向代理（含高德安全密钥代理） |
+| `backend` | FastAPI 应用服务（首次启动自动初始化） |
+| `postgres` | PostgreSQL 18 业务数据、会话记录与加密密钥库持久化 |
+| `redis` | 验证码、登录会话、限流、IP 定位与工具结果缓存 |
 
-只有 `web` 对外暴露端口 —— 后端、数据库与 Redis 均仅在内网可达。浏览器只看到一个来源，因此**无需处理跨域**。
+> 💡 **生产零中断更新**：仓库内置完整的蓝绿部署脚本（`deploy/blue-green/deploy.sh`），支持 `--web-only` 前端秒级热更新与后端蓝绿平滑切换，详见 [deploy/blue-green/README.md](deploy/blue-green/README.md)。
 
 ### 方式二：本地开发运行
 
 前置条件：Python 3.12+、[uv](https://docs.astral.sh/uv/)、Node.js 20+。
 
 ```bash
-# 后端
-cp .env.example .env      # 填写密钥；数据库可留空，会自动使用本地 SQLite
+# 1. 启动后端
+cp .env.example .env      # 填写密钥；DATABASE_URL 留空自动使用本地 SQLite
 uv sync
-uv run python run.py      # 访问 http://127.0.0.1:8000/docs 查看接口文档
+uv run python run.py      # 接口文档：http://127.0.0.1:8000/docs
 
-# 前端（另开终端）
+# 2. 启动前端（另开终端）
 cd web
 npm install
-npm run dev               # 访问 http://127.0.0.1:5173
+npm run dev               # 开发地址：http://127.0.0.1:5173
 ```
 
-> **数据库可留空**：未配置时会自动回退到本地 SQLite 文件，因此跑起来不需要先装 PostgreSQL。生产环境请配置 PostgreSQL。
-
-> ⚠️ **Windows 用户请用 `uv run python run.py` 启动后端**，不要直接使用 `uvicorn` 命令。原因见下方「常见问题」。
+> ⚠️ **Windows 本地开发请务必使用 `uv run python run.py` 启动后端**，避免 Windows 异步事件循环与数据库驱动兼容问题。
 
 ---
 
 ## ⚙️ 配置说明
 
-所有配置通过项目根目录的 `.env` 文件提供（该文件**不会**进入版本库，请勿提交）。
+基础环境变量通过根目录 `.env` 配置（请勿提交到仓库）。系统启动后，**AI 供应商密钥、高德地图密钥、三方 OAuth 与邮件发信密钥**均可在管理后台「密钥与 AI 配置」中加密托管与热更新。
 
-### 必填项
-
-| 变量 | 说明 |
-|---|---|
-| `OPENCODE_API_KEY` | 大模型通道的 API Key，**AI 功能依赖它**，缺失或无效会导致对话不可用 |
-| `JWT_SECRET_KEY` | 登录令牌签名密钥，请使用足够长的随机串 |
-| `HASH_SALT` | 内部标识哈希盐值，一旦设定**不要更改**（改了会导致既有链接失效） |
-| `RESEND_API_KEY` | 发送邮箱验证码所用服务的密钥 |
-
-### 部署到服务器时请注意
+### 核心基础项
 
 | 变量 | 说明 |
 |---|---|
-| `SHARE_BASE_URL` | **必改**。分享链接的对外基址，例如 `https://your-domain.com`。不设置会生成 `http://localhost/share/...`，别人打不开 |
-| `POSTGRES_PASSWORD` | **建议改**。容器内数据库的密码，默认值仅适用于内网 |
-| `ALLOWED_ORIGINS` | 建议设置。跨域白名单（JSON 数组）。**留空时后端会回显请求方来源并允许携带登录凭据**，相当于允许任意站点访问接口；同源部署下不生效，但建议配置作为纵深防御 |
-| `APP_TIMEZONE` | 「今日用量」等统计的跨日口径，默认 `Asia/Shanghai` |
-| `WEB_PORT` | 对外暴露的端口，默认 `80` |
+| `JWT_SECRET_KEY` | 登录令牌签名密钥，并参与数据库密钥库加密派生，请使用足够长的随机串 |
+| `HASH_SALT` | 内部标识哈希盐值，一旦上线**切勿更改**（改动会导致既有分享链接失效） |
+| `SHARE_BASE_URL` | 对外访问基址（如 `https://v.hiseven.cn`），用于生成分享链接与 OAuth 回调地址 |
+| `POSTGRES_PASSWORD` | 生产环境 PostgreSQL 密码 |
 
-### 启用 HTTPS
+### 可选增强项（支持 `.env` 初始化或在管理后台热配置）
 
-仓库内提供了 Caddy 叠加配置，可自动申请并续期证书：
+| 功能 | 相关变量 |
+|---|---|
+| **AI 大模型通道** | `OPENCODE_API_KEY` / `DEEPSEEK_API_KEY`（或在后台添加任意兼容 OpenAI 协议的供应商） |
+| **高德地图路书 & 实景图 & IP 定位** | `AMAP_WEB_SERVICE_KEY`、`AMAP_JS_KEY`、`AMAP_JS_SECRET` |
+| **三方 OAuth 登录** | `LINUXDO_CLIENT_ID/SECRET`、`GITHUB_CLIENT_ID/SECRET`、`GOOGLE_CLIENT_ID/SECRET` |
+| **邮箱验证码发信** | `RESEND_API_KEY`、`MAIL_FROM` |
 
-```bash
-# 在 .env 中补充 DOMAIN 与 ACME_EMAIL
-docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
-```
+### 启用 HTTPS 与 CDN
 
-详细步骤与故障排查见 **`deploy/RUNBOOK.md`**。
+仓库提供 Caddy 自动证书配置，详见 [deploy/RUNBOOK.md](deploy/RUNBOOK.md)。若接入 EdgeOne / Cloudflare 等 CDN，系统已内置 `EO-Connecting-IP` / `CF-Connecting-IP` 真实 IP 透传解析。
 
 ---
 
-## 📖 使用说明
+## 📖 管理员初始化
 
-### 首次部署后：立刻注册管理员
+**系统第一个注册的账号会自动成为超级管理员**（一次性引导，建议上线后第一时间完成注册）。
 
-**第一个注册的账号会自动成为超级管理员**，无需任何脚本或额外操作。
-
-> ⚠️ **请在把实例暴露到公网之前完成这次注册。** 否则理论上存在被他人抢先注册的风险。
-> 注册本身仍需邮箱验证码，并非任意匿名请求都能抢注，但不应依赖这一点。
-
-该引导只在「一个用户都没有」时生效，是一次性的 —— 一旦有人注册，之后注册的都是普通用户。
-
-若首个管理员权限丢失，可用脚本显式创建：
+若需通过命令行创建管理员：
 
 ```bash
-# 密码通过环境变量传入，避免留在命令历史里
+# 本地
 ADMIN_PASSWORD='你的强密码' uv run python app/scripts/create_admin.py \
   --email you@example.com --username 你的昵称 --password-env ADMIN_PASSWORD
-```
 
-Docker 部署时在容器内执行：
-
-```bash
+# Docker 容器内
 docker compose exec backend python app/scripts/create_admin.py \
   --email you@example.com --username 你的昵称
 ```
 
-### 把用户提升为管理员
-
-用超级管理员登录后台，在「用户管理」中调整角色即可。普通管理员只能查看、不能操作。
-
 ---
 
-## 🔧 常用运维操作
+## 🔧 常用运维命令
 
 ```bash
-docker compose ps                      # 查看各服务状态
-docker compose logs -f backend         # 跟踪后端日志
-docker compose restart backend         # 重启后端
-docker compose up -d --build           # 更新代码后重新部署（会自动执行数据库迁移）
-docker compose down                    # 停止服务（数据卷保留）
-docker compose down -v                 # 停止并删除数据卷（⚠️ 会清空全部数据）
+docker compose ps                         # 查看服务健康状态
+docker compose logs -f backend            # 跟踪后端实时日志
+bash deploy/blue-green/deploy.sh          # 生产蓝绿零中断全量发布
+bash deploy/blue-green/deploy.sh --web-only  # 仅热更新前端（约 30 秒，不断开在线对话）
 ```
-
-**数据备份**：全部业务数据都在 Docker 数据卷中（`pg-data` 与 `redis-data`），请自行纳入定期备份。日志与导出文件位于宿主机的 `./data` 目录。
 
 ---
 
-## ❓ 常见问题
-
-**Q：部署后 AI 对话不可用，怎么排查？**
-
-最常见的原因是模型通道的 API Key 未填写或无效。请检查 `.env` 中的 `OPENCODE_API_KEY` 是否为真实值（样例文件里是占位符），然后在管理后台「概览 → 系统健康」查看模型通道状态，或查看后端日志：
-
-```bash
-docker compose logs --tail=200 backend | grep -iE "opencode|401|403|timeout|connect"
-```
-
-若日志显示**连接超时**，说明服务器无法访问该服务域名，需要检查服务器的出网策略。
-
-> 注意：系统健康检查只判断「配置是否填写」，**不代表 Key 一定有效**，因此填写了仍可能失败，以实际对话或日志为准。
-
-**Q：Windows 上启动后端报数据库驱动相关的错误？**
-
-Windows 上请务必使用 `uv run python run.py`，不要直接用 `uvicorn`。这是 Windows 事件循环与异步数据库驱动的已知兼容问题，`run.py` 已经处理好了；Linux / macOS 无此问题。
-
-**Q：想用外部数据库（如云托管 PostgreSQL）而不是容器内的？**
-
-注释掉 `docker-compose.yml` 中后端服务的 `DATABASE_URL` 覆盖行，在 `.env` 里配置你的 `DATABASE_URL`，然后 `docker compose stop postgres`。
-
-**Q：分享链接别人打不开？**
-
-检查 `SHARE_BASE_URL` 是否为实际的对外地址。
-
-**Q：改动了 `HASH_SALT` 会怎样？**
-
-既有的分享链接与外部标识会全部失效，请勿在有数据后更改。
-
----
-
-## 🗺️ 后续计划
+## 🗺️ 迭代路线
 
 | 阶段 | 内容 | 状态 |
-|------|------|------|
-| Phase 1 | 用户体系与登录认证 | ✅ 已完成 |
-| Phase 2 | 会话管理与流式 AI 对话 | ✅ 已完成 |
-| Phase 3 | 行程生成、编辑与结构化提取 | ✅ 已完成 |
-| Phase 4 | 分享协作、长期记忆 | ✅ 已完成 |
-| Phase 5 | 管理后台与运行监控 | ✅ 已完成 |
-| Phase 6 | AI 能力持续调优、生产化加固 | 🔄 进行中 |
+|---|---|---|
+| Phase 1 | 账号体系、邮箱验证码与三方 OAuth（LINUX DO / GitHub / Google） | ✅ 已完成 |
+| Phase 2 | 多 Agent 实时查票/查天气、后台持久流式对话与 IP 自动出发地 | ✅ 已完成 |
+| Phase 3 | 结构化行程提取、在线编辑、多格式导出与公开分享协作 | ✅ 已完成 |
+| Phase 4 | 高德互动地图路书、POI 真实实景配图与语义兜底 | ✅ 已完成 |
+| Phase 5 | 新一代管理台、数据库加密密钥库与没 Token 硬熔断打烊模式 | ✅ 已完成 |
+| Phase 6 | 空气感悬浮导航 / 灵动岛、全端响应式移动端体验与蓝绿零中断部署 | ✅ 已完成 |
 
----
-
-<div align="center">
-
-*Voyage AI · 持续迭代中*
-
-</div>
 ---
 
 ## 🔗 友情链接
 
 - [LINUX DO](https://linux.do) — 新的理想型社区
+
+---
+
+<div align="center">
+
+*Voyage AI · 让每一次出发都从容有序*
+
+</div>
