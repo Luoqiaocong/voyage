@@ -27,8 +27,8 @@ const isAuthPage = computed(() => route.path === '/login' || route.path === '/fo
  * 未滚出实景区域前启用「深景通透模式」（极薄液态玻璃 + 亮白字），让风景真正在玻璃后透出来。
  */
 const overScenicHero = computed(() => {
+  if (isHome.value) return true
   if (open.value) return false
-  if (isHome.value) return scrollY.value < 220
   if (isItineraryDetail.value) return scrollY.value < 150
   if (isProfile.value) return scrollY.value < 120
   return false
@@ -608,6 +608,9 @@ onUnmounted(() => {
   --pill-border: rgba(15, 23, 42, 0.1);
   --pill-ring: rgba(30, 41, 59, 0.55);
   transition: padding-top 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav--home {
+  position: absolute;
 }
 .nav--island {
   padding-top: 9px;
