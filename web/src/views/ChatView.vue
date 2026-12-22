@@ -1565,6 +1565,7 @@ watch(streaming, (v) => {
 <style scoped>
 .chat-page {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -2512,7 +2513,14 @@ watch(streaming, (v) => {
 }
 
 @media (max-width: 680px) {
-  .chat-toolbar { padding-top: 50px; }
+  .chat-toolbar { padding-top: 52px; }
+  .chat-side { padding-bottom: env(safe-area-inset-bottom); }
+  .ai-paused-banner {
+    width: calc(100% - 20px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
 }
 
 @media (max-width: 560px) {

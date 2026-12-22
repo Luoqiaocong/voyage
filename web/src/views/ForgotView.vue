@@ -654,7 +654,7 @@ const pwdMismatch = computed(
 }
 
 @media (max-width: 480px) {
-  .auth { padding: 36px 18px 56px; }
+  .auth { padding: calc(var(--nav-h) + 28px) 18px calc(56px + env(safe-area-inset-bottom)); }
   .auth__code-row { flex-direction: column; }
   .auth__code-btn { width: 100%; }
 }

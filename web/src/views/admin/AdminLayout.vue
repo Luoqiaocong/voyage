@@ -62,6 +62,7 @@ const currentNav = computed(
 const COLLAPSE_KEY = 'voyage:admin-side-collapsed'
 const collapsed = ref(false)
 const mobileOpen = ref(false)
+const showSideText = computed(() => !collapsed.value || mobileOpen.value)
 const aiStatus = ref<AiPublicStatus | null>(null)
 
 /* ==================== Soybean 多页签栏 ==================== */
@@ -195,24 +196,24 @@ onUnmounted(() => {
           <span class="adm-logo__mark" aria-hidden="true">
             <img src="/voyage-icon-3.png?v=2" alt="" />
           </span>
-          <span v-if="!collapsed" class="adm-logo__text">Voyage <em>Console</em></span>
+          <span v-if="showSideText" class="adm-logo__text">Voyage <em>Console</em></span>
         </RouterLink>
       </div>
 
       <nav class="adm-nav">
         <div v-for="group in navGroups" :key="group.title" class="adm-nav__group">
-          <p v-if="!collapsed" class="adm-nav__label">{{ group.title }}</p>
+          <p v-if="showSideText" class="adm-nav__label">{{ group.title }}</p>
           <RouterLink
             v-for="n in group.items"
             :key="n.to"
             :to="n.to"
             class="adm-nav__item"
             :class="{ 'is-active': isActive(n) }"
-            :title="collapsed ? n.label : undefined"
+            :title="!showSideText ? n.label : undefined"
             @click="mobileOpen = false"
           >
             <TravelIcon :name="n.icon" :size="16" />
-            <span v-if="!collapsed" class="adm-nav__text">{{ n.label }}</span>
+            <span v-if="showSideText" class="adm-nav__text">{{ n.label }}</span>
           </RouterLink>
         </div>
       </nav>
@@ -220,14 +221,14 @@ onUnmounted(() => {
       <div class="adm-side__foot">
         <div class="adm-me" :title="displayName">
           <span class="adm-me__avatar" aria-hidden="true">{{ initial }}</span>
-          <div v-if="!collapsed" class="adm-me__info">
+          <div v-if="showSideText" class="adm-me__info">
             <p class="adm-me__name">{{ displayName }}</p>
             <p class="adm-me__role">{{ currentRole }}</p>
           </div>
         </div>
-        <RouterLink to="/" class="adm-back" :title="collapsed ? '返回主站' : undefined">
+        <RouterLink to="/" class="adm-back" :title="!showSideText ? '返回主站' : undefined" @click="mobileOpen = false">
           <TravelIcon name="arrow-left" :size="15" />
-          <span v-if="!collapsed">返回主站</span>
+          <span v-if="showSideText">返回主站</span>
         </RouterLink>
       </div>
     </aside>
@@ -381,6 +382,7 @@ onUnmounted(() => {
   --adm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
 
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 244px minmax(0, 1fr);
   background: var(--adm-bg);
@@ -411,9 +413,10 @@ onUnmounted(() => {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 14px 10px;
+  padding: 14px 10px calc(14px + env(safe-area-inset-bottom));
   background: var(--adm-card);
   border-right: 1px solid var(--adm-border);
   z-index: 30;
@@ -847,8 +850,42 @@ onUnmounted(() => {
   .adm-header { padding: 0 14px; }
   .adm-tabsbar { padding: 0 14px; }
   .adm-subhead { padding: 16px 14px 4px; }
-  .adm-canvas { padding: 14px 14px 44px; }
+  .adm-canvas { padding: 14px 14px calc(44px + env(safe-area-inset-bottom)); }
   .adm-ai-pill__label em { display: none; }
+  .adm-shell.is-collapsed .adm-side .adm-nav__item,
+  .adm-shell.is-collapsed .adm-side .adm-me {
+    justify-content: flex-start;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .adm-header { padding: 0 10px; gap: 8px; }
+  .adm-header__left,
+  .adm-header__right { gap: 6px; }
+  .adm-crumb__root,
+  .adm-crumb__sep { display: none; }
+  .adm-crumb { font-size: 0.85rem; }
+  .adm-ai-pill {
+    max-width: 112px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+  }
+  .adm-ai-pill__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .adm-site-link {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .adm-site-link span { display: none; }
+  .adm-tabsbar { padding: 0 10px; }
+  .adm-subhead { padding: 14px 12px 2px; }
+  .adm-canvas { padding: 12px 12px calc(44px + env(safe-area-inset-bottom)); }
 }
 </style>
 

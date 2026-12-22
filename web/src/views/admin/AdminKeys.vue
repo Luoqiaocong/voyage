@@ -1411,6 +1411,7 @@ onUnmounted(() => {
 .drawer {
   width: min(540px, 100vw);
   height: 100vh;
+  height: 100dvh;
   background: var(--adm-card, var(--panel));
   border-left: 1px solid var(--adm-border, var(--border));
   display: flex;
@@ -1511,6 +1512,7 @@ onUnmounted(() => {
 .drawer__foot {
   margin-top: auto;
   padding-top: 16px;
+  padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--adm-border, var(--border));
   display: flex;
   justify-content: flex-end;

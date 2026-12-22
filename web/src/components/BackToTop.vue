@@ -112,13 +112,16 @@ onUnmounted(() => {
   transform: translateY(10px) scale(0.92);
 }
 
-/* 窄屏收小一点，避免遮挡内容（尤其行程页的长列表） */
+/* 窄屏收小并适配底部安全区，半透明磨砂减轻遮挡感 */
 @media (max-width: 860px) {
   .totop {
-    right: 16px;
-    bottom: 20px;
-    width: 42px;
-    height: 42px;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 38px;
+    height: 38px;
+    background: color-mix(in srgb, var(--prim) 84%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 }
 

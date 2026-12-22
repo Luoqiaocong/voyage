@@ -315,7 +315,7 @@ onUnmounted(() => {
 .imap__group-tag:hover { opacity: 0.8; }
 .imap__list {
   list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 6px 12px;
 }
 .imap__list li { display: flex; align-items: center; gap: 8px; }
 .imap__item {

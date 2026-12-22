@@ -155,6 +155,7 @@ const showAdmin = computed(() => canAccessAdmin(user.userInfo?.role))
 /* ---------------- 账号菜单 ---------------- */
 const menuOpen = ref(false)
 const menuWrap = ref<HTMLElement | null>(null)
+const mobileDrawerRef = ref<HTMLElement | null>(null)
 
 /** 头像完整地址：后端只存文件名，需拼上 CDN 前缀 */
 const AVATAR_BASE = 'https://yunimg.heiseven.top/voyage-avatar/'
@@ -195,16 +196,21 @@ function closeMenu() {
   menuOpen.value = false
 }
 
-/** 点击导航/菜单外部：关闭账号菜单；在灵动岛页面若已展开也顺手收回灵动岛 */
+/** 点击导航/菜单外部：关闭账号菜单与移动抽屉；在灵动岛页面若已展开也顺手收回灵动岛 */
 function onDocClick(e: MouseEvent) {
   const target = e.target as Node
+  const inMobileDrawer = Boolean(mobileDrawerRef.value && mobileDrawerRef.value.contains(target))
+  const inShell = Boolean(navShellRef.value && navShellRef.value.contains(target))
+
   if (menuOpen.value) {
     const el = menuWrap.value
-    if (el && !el.contains(target)) menuOpen.value = false
+    if (!inMobileDrawer && el && !el.contains(target)) menuOpen.value = false
+  }
+  if (open.value && !inShell && !inMobileDrawer) {
+    open.value = false
   }
   if (isIslandRoute.value && !islandCollapsed.value && !open.value) {
-    const shell = navShellRef.value
-    if (shell && !shell.contains(target)) {
+    if (!inShell && !inMobileDrawer) {
       navHovered.value = false
       clearIslandTimer()
       islandCollapsed.value = true
@@ -479,109 +485,77 @@ onUnmounted(() => {
       </template>
     </div>
 
-    <div v-if="open" class="nav__mobile">
-      <!--
-        抽屉里的导航项按登录态区分：
-        未登录时只列「首页」—— 与桌面端不同，抽屉是个独立面板，
-        空着会显得没内容，列一行「首页」比什么都不给更清楚；
-        而「规划」「行程」在未登录时点进去也会被守卫弹回登录页，
-        列出来只是徒增困惑，故不显示。
-      -->
-      <RouterLink
-        v-for="l in links"
-        v-show="!l.auth || user.isLoggedIn"
-        :key="l.to"
-        :to="l.to"
-        class="nav__mobile-link"
-        @click="close"
-      >
-        <TravelIcon :name="l.icon" :size="16" />
-        {{ l.label }}
-      </RouterLink>
+    <div v-if="open" ref="mobileDrawerRef" class="nav__mobile">
+      <div class="nav__mobile-links">
+        <RouterLink
+          v-for="l in links"
+          v-show="!l.auth || user.isLoggedIn"
+          :key="l.to"
+          :to="l.to"
+          class="nav__mobile-link"
+          @click="close"
+        >
+          <TravelIcon :name="l.icon" :size="16" />
+          {{ l.label }}
+        </RouterLink>
+      </div>
+
+      <div class="nav__mobile-theme">
+        <span class="nav__mobile-theme-label">外观主题</span>
+        <ThemeToggle />
+      </div>
+
       <div class="nav__mobile-actions">
         <template v-if="user.isLoggedIn">
-          <!--
-            移动端同样用账号菜单承载「个人资料 / 管理台 / 退出登录」，
-            与桌面端一致（主导航里那两项已移除）。
-            这里必须保留这个入口 —— 抽屉是移动端唯一的账号入口，
-            去掉它用户就没地方退出登录了。
-            带文字标签而不是纯图标：抽屉里图标按钮不易辨认。
-          -->
-          <RouterLink to="/chat" class="btn btn-primary btn--sm nav__mobile-full" @click="close">
-            进入规划
-          </RouterLink>
-
-          <div class="nav__mobile-usermenu">
-            <button
-              type="button"
-              class="btn btn-ghost btn--sm"
-              :aria-expanded="menuOpen"
-              aria-haspopup="menu"
-              @click="menuOpen = !menuOpen"
-            >
-              <TravelIcon name="user" :size="15" />
-              账号
-              <TravelIcon
-                name="chevron-down"
-                :size="14"
-                class="usermenu__caret"
-                :class="{ 'is-open': menuOpen }"
-              />
-            </button>
-
-            <!-- 结构与桌面端保持一致，只是把「图标容器」在窄屏省掉 -->
-            <div v-if="menuOpen" class="nav__mobile-menu" role="menu">
-              <div class="usermenu__head">
-                <img v-if="showAvatarImg" class="usermenu__head-avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
-                <span v-else class="usermenu__head-avatar usermenu__avatar--initial">
-                  {{ initial }}
-                </span>
-                <div class="usermenu__head-text">
-                  <p class="usermenu__name">{{ user.userInfo?.username || '未设置昵称' }}</p>
-                  <p class="usermenu__email" :title="accountSubtitle">
-                    {{ accountSubtitle }}
-                  </p>
-                </div>
-                <span v-if="roleBadge" class="usermenu__role">{{ roleBadge }}</span>
+          <div class="nav__mobile-menu" role="menu" aria-label="账号与控制台入口">
+            <div class="usermenu__head">
+              <img v-if="showAvatarImg" class="usermenu__head-avatar" :src="avatarUrl" alt="" @error="avatarBroken = true" />
+              <span v-else class="usermenu__head-avatar usermenu__avatar--initial">
+                {{ initial }}
+              </span>
+              <div class="usermenu__head-text">
+                <p class="usermenu__name">{{ user.userInfo?.username || '未设置昵称' }}</p>
+                <p class="usermenu__email" :title="accountSubtitle">
+                  {{ accountSubtitle }}
+                </p>
               </div>
+              <span v-if="roleBadge" class="usermenu__role">{{ roleBadge }}</span>
+            </div>
 
-              <div class="usermenu__group">
-                <RouterLink to="/profile" class="usermenu__item" role="menuitem" @click="closeMenu(); close()">
-                  <TravelIcon name="user" :size="16" />
-                  <span class="usermenu__label">个人资料</span>
-                </RouterLink>
-                <RouterLink
-                  v-if="showAdmin"
-                  to="/admin"
-                  class="usermenu__item"
-                  role="menuitem"
-                  @click="closeMenu(); close()"
-                >
-                  <TravelIcon name="gear" :size="16" />
-                  <span class="usermenu__label">管理台</span>
-                </RouterLink>
-              </div>
+            <div class="usermenu__group">
+              <RouterLink to="/profile" class="usermenu__item" role="menuitem" @click="closeMenu(); close()">
+                <TravelIcon name="user" :size="16" />
+                <span class="usermenu__label">个人资料</span>
+                <TravelIcon name="arrow-right" :size="14" class="usermenu__go" />
+              </RouterLink>
+              <RouterLink
+                v-if="showAdmin"
+                to="/admin"
+                class="usermenu__item"
+                role="menuitem"
+                @click="closeMenu(); close()"
+              >
+                <TravelIcon name="gear" :size="16" />
+                <span class="usermenu__label">管理台</span>
+                <TravelIcon name="arrow-right" :size="14" class="usermenu__go" />
+              </RouterLink>
+            </div>
 
-              <div class="usermenu__group usermenu__group--foot">
-                <button
-                  type="button"
-                  class="usermenu__item usermenu__item--danger"
-                  role="menuitem"
-                  @click="closeMenu(); close(); doLogout()"
-                >
-                  <TravelIcon name="sign-out" :size="16" />
-                  <span class="usermenu__label">退出登录</span>
-                </button>
-              </div>
+            <div class="usermenu__group usermenu__group--foot">
+              <button
+                type="button"
+                class="usermenu__item usermenu__item--danger"
+                role="menuitem"
+                @click="closeMenu(); close(); doLogout()"
+              >
+                <TravelIcon name="sign-out" :size="16" />
+                <span class="usermenu__label">退出登录</span>
+              </button>
             </div>
           </div>
         </template>
         <template v-else-if="!isAuthPage">
-          <!--
-            未登录：只保留**一个**入口「开始规划」。
-            已在登录/找回密码页时不重复显示指向 /login 的按钮。
-          -->
-          <RouterLink to="/login" class="btn btn-primary btn--sm" @click="close">
+          <RouterLink to="/login" class="btn btn-primary btn--sm nav__mobile-full" @click="close">
             开始规划
           </RouterLink>
         </template>
@@ -1139,12 +1113,40 @@ onUnmounted(() => {
   pointer-events: auto;
   width: 100%;
   max-width: 1060px;
+  max-height: calc(100dvh - 82px);
+  overflow-y: auto;
   margin: 8px auto 0;
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 12px 22px 18px;
+  padding: 12px 16px 16px;
   background: var(--panel);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  --pill-track: rgba(15, 23, 42, 0.08);
+  --pill-border: rgba(15, 23, 42, 0.12);
+  --pill-ring: rgba(30, 41, 59, 0.55);
+}
+:root[data-theme='dark'] .nav__mobile {
+  --pill-track: rgba(255, 255, 255, 0.14);
+  --pill-border: rgba(255, 255, 255, 0.2);
+  --pill-ring: #ffffff;
+}
+.nav__mobile-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav__mobile-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--hairline);
+}
+.nav__mobile-theme-label {
+  font-size: 0.88rem;
+  font-weight: 550;
+  color: var(--text2);
 }
 
 /*
@@ -1203,11 +1205,12 @@ onUnmounted(() => {
  *     直接裸放图标但固定 16px 宽度，保证每行文字左边缘对齐
  */
 .nav__mobile-menu {
-  margin-top: 8px;
+  width: 100%;
+  margin-top: 4px;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
+  border-radius: 14px;
+  background: var(--panel2);
 }
 .nav__mobile-menu .usermenu__head {
   border-radius: 8px 8px 0 0;

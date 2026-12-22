@@ -691,7 +691,7 @@ onMounted(load)
 
 .dash__two {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -784,4 +784,20 @@ onMounted(load)
 }
 
 .dash__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 640px) {
+  .dash-hero { padding: 16px; gap: 14px; }
+  .dash-hero__stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--adm-border, var(--hairline));
+    padding-top: 12px;
+  }
+  .dash-hero__stat { padding: 4px 8px; }
+  .dash-hero__stat-val { font-size: 0.84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dash__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .statcard { padding: 13px 14px; }
+  .statcard__value { font-size: 1.4rem; }
+}
 </style>

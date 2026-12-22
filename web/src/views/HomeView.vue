@@ -789,10 +789,11 @@ const steps = [
 .hero-h1 {
   margin-top: 22px;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 3.9vw, 3.2rem);
+  font-size: clamp(1.72rem, 3.9vw, 3.2rem);
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.18;
+  line-height: 1.2;
+  text-wrap: balance;
   text-shadow: 0 3px 20px rgba(8, 20, 38, 0.45);
 }
 .hero-h1 span {
@@ -1350,13 +1351,17 @@ const steps = [
   .sample-card { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .home-hero { padding: 48px 0 56px; }
+  .home-hero {
+    min-height: auto;
+    padding: calc(var(--nav-h) + 32px) 0 56px;
+  }
   .askbar {
     flex-wrap: wrap;
     border-radius: 20px;
     padding: 10px 12px;
   }
-  .askbar__submit { width: 100%; justify-content: center; }
+  .askbar__input { font-size: 16px; min-height: 44px; }
+  .askbar__submit { width: 100%; min-height: 44px; justify-content: center; }
   .mosaic {
     grid-template-columns: 1fr;
     grid-template-rows: auto;

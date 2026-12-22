@@ -187,7 +187,11 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
 
 body {
   margin: 0;
@@ -375,7 +379,9 @@ img, svg { display: block; max-width: 100%; }
 .input:focus, .textarea:focus, .select:focus {
   outline: none; border-color: var(--blue-500); box-shadow: 0 0 0 3px var(--primary-soft);
 }
-.textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
+@media (max-width: 640px) {
+  .input, .textarea, .select { font-size: 16px; }
+}
 
 .input-icon { position: relative; display: flex; align-items: center; }
 .input-icon > svg {

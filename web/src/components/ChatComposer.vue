@@ -533,8 +533,17 @@ defineExpose({ focus })
 }
 
 @media (max-width: 860px) {
-  .composer { width: calc(100% - 24px); margin: 0 auto 10px; padding: 6px 8px 6px 12px; border-radius: 20px; }
-  .composer--compact { max-width: 260px; padding: 4px 6px 4px 12px; }
+  .composer {
+    width: calc(100% - 20px);
+    margin: 0 auto calc(10px + env(safe-area-inset-bottom));
+    padding: 6px 8px 6px 12px;
+    border-radius: 20px;
+  }
+  .composer__box { font-size: 16px; }
+  .composer--compact {
+    max-width: min(280px, calc(100% - 32px));
+    padding: 4px 6px 4px 12px;
+  }
   .composer__chips-scroll { gap: 5px; }
 }
 </style>

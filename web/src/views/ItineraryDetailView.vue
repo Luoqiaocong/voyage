@@ -1565,10 +1565,14 @@ function cancelEdit() {
   .tl-row { grid-template-columns: 44px 18px 1fr; gap: 6px; }
   .tl-card { grid-template-columns: 1fr; gap: 10px; }
   .tl-media { width: 100%; height: 140px; }
-  .exp__menu { right: auto; left: 0; }
+  .exp__menu { right: auto; left: 0; max-width: calc(100vw - 32px); }
 }
 @media (max-width: 640px) {
-  .detail-hero { padding: 20px 0 54px; }
+  .detail-hero { padding: calc(var(--nav-h) + 18px) 0 54px; }
+  .day-nav { top: 52px; scrollbar-width: none; }
+  .day-nav::-webkit-scrollbar { display: none; }
+  .tl-row { grid-template-columns: 36px 14px 1fr; gap: 5px; }
+  .tl-slot__tag { font-size: 0.68rem; padding: 2px 4px; }
   .edit-grid, .edit-grid--2col, .day-edit__head, .act-edit__row, .act-edit__meta { grid-template-columns: 1fr; }
 }
 </style>

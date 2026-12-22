@@ -1028,7 +1028,7 @@ async function handleRegister() {
 }
 
 @media (max-width: 560px) {
-  .auth { padding: 36px 18px 56px; }
+  .auth { padding: calc(var(--nav-h) + 28px) 18px calc(56px + env(safe-area-inset-bottom)); }
   .auth__oauth-grid { gap: 8px; }
   .auth__oauth-btn { font-size: 0.78rem; padding: 0 8px; }
 }
