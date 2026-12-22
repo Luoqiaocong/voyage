@@ -27,6 +27,12 @@ TICKET_AGENT_PROMPT = """你是一个交通票务查询专家（Ticket Agent）�
 _ticket_agent_cache = None
 
 
+def reset_ticket_agent() -> None:
+    """后台热切换 AI 供应商时清掉子 Agent 缓存，下次调用按新密钥重建。"""
+    global _ticket_agent_cache
+    _ticket_agent_cache = None
+
+
 async def get_ticket_agent():
     """惰性获取 Ticket 子 Agent：首次调用时异步构建并缓存。"""
     global _ticket_agent_cache

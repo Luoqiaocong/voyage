@@ -40,12 +40,13 @@ def _resolve_channel() -> tuple[str, str, str]:
 
 
 def ensure_ai_available() -> ActiveLlmConfig:
-    """业务入口守卫：若管理员开启了「没 Token 暂停」或无可用密钥，抛业务异常而非 500。"""
+    """业务入口守卫：若管理员开启了「没 Token 暂停」或无可用密钥，返回 HTTP 503 + 业务码 40008。"""
     status = get_ai_public_status()
     if not status["available"]:
         raise AgentException(
             BusinessCode.AI_SERVICE_PAUSED,
             msg=status["message"] or BusinessCode.AI_SERVICE_PAUSED.message,
+            http_status=503,
         )
     active = get_active_llm()
     assert active is not None

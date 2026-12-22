@@ -159,6 +159,18 @@ async def test_ai_paused_no_token_mode_and_guard(db_session):
         ensure_ai_available()
     assert exc_info.value.code == BusinessCode.AI_SERVICE_PAUSED.code
     assert exc_info.value.msg == custom_msg
+    assert exc_info.value.http_status == 503
+
+    # 底层 HTTP 传输总闸：暂停期间即使绕过路由直接发起 LLM 请求也绝不放行
+    import httpx
+    from app.core.ai.opencode import OpenCodeAuth
+
+    auth = OpenCodeAuth()
+    req = httpx.Request("POST", "https://api.deepseek.com/chat/completions")
+    with pytest.raises(BaseBusinessException) as transport_exc:
+        next(auth.auth_flow(req))
+    assert transport_exc.value.code == BusinessCode.AI_SERVICE_PAUSED.code
+    assert transport_exc.value.http_status == 503
 
     # 恢复在线，但清空所有 Key 后应自动进入 no_provider 降级态
     await svc.update_ai_status(operator=admin, req=AiStatusUpdateRequest(paused=False))

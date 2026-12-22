@@ -139,7 +139,15 @@ class AgentFactory:
 
     @classmethod
     def reload(cls) -> None:
-        """热重载主 Agent（后台切换 AI 供应商或修改 Key 后即时生效，无需重启容器）。"""
+        """热重载主 Agent 与全部子 Agent（后台切换 AI 供应商或修改 Key 后即时生效，无需重启容器）。"""
+        from app.core.ai.agents.ticket import reset_ticket_agent
+        from app.core.ai.agents.travel import reset_travel_agent
+        from app.core.ai.agents.weather import reset_weather_agent
+
+        reset_ticket_agent()
+        reset_travel_agent()
+        reset_weather_agent()
+
         if cls._checkpointer is None:
             return
         cls._instance = create_agent(

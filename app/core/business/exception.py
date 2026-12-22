@@ -9,11 +9,13 @@ class BaseBusinessException(Exception):
         self, 
         code: BusinessCode = BusinessCode.PARAM_ERROR, 
         msg: str | None = None, 
-        data: Any = None
+        data: Any = None,
+        http_status: int = 200,
     ):
         self.code = code.code if isinstance(code, BusinessCode) else code
         self.msg = msg or (code.message if isinstance(code, BusinessCode) else "未知错误")
         self.data = data
+        self.http_status = http_status
         super().__init__(self.msg)
 
 
@@ -37,8 +39,14 @@ class ConversationException(BaseBusinessException):
 
 class AgentException(BaseBusinessException):
     """AI Agent & 大模型调度模块异常"""
-    def __init__(self, code: BusinessCode = BusinessCode.AGENT_EXECUTION_ERROR, msg: str | None = None, data: Any = None):
-        super().__init__(code=code, msg=msg, data=data)
+    def __init__(
+        self,
+        code: BusinessCode = BusinessCode.AGENT_EXECUTION_ERROR,
+        msg: str | None = None,
+        data: Any = None,
+        http_status: int = 200,
+    ):
+        super().__init__(code=code, msg=msg, data=data, http_status=http_status)
 
 
 class KnowledgeException(BaseBusinessException):

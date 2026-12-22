@@ -78,10 +78,15 @@ class OpenCodeAuth(httpx.Auth):
     def auth_flow(
         self, request: httpx.Request
     ) -> Generator[httpx.Request, httpx.Response, None]:
-        # x-opencode-session 仅在 OpenCode Go 协议下动态注入；
-        # 切换到 DeepSeek 或其他 OpenAI 兼容供应商时一律不带，避免向第三方外泄平台标识。
+        # 最底层网络总闸：只要 AI 服务处于暂停或无可用 Key 状态，直接拦截任意 LLM 出站请求
+        # （包括后台记忆提炼、标题生成、子 Agent 等），确保零字节流向上游模型网关。
+        from app.core.ai.llm import ensure_ai_available
         from app.shared.runtime_config import requires_opencode_session
 
+        ensure_ai_available()
+
+        # x-opencode-session 仅在 OpenCode Go 协议下动态注入；
+        # 切换到 DeepSeek 或其他 OpenAI 兼容供应商时一律不带，避免向第三方外泄平台标识。
         if requires_opencode_session():
             request.headers["x-opencode-session"] = get_session_id()
         # 自报客户端身份，避免被网关按通用 SDK 流量限流

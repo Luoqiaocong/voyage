@@ -39,6 +39,7 @@ class ConversationRouter:
         "/",
         status_code=status.HTTP_201_CREATED,
         summary="创建对话",
+        dependencies=[Depends(ensure_ai_available)],
     )
     async def create_conversation(self):
         conversation = await self.service.create_conversation(self.current_user.id)

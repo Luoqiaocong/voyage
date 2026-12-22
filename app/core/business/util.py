@@ -53,7 +53,7 @@ def register_exception(app: FastAPI):
     @app.exception_handler(BaseBusinessException)
     async def unified_business_exception_handler(request: Request, exc: BaseBusinessException):
         return JSONResponse(
-            status_code=status.HTTP_200_OK,
+            status_code=getattr(exc, "http_status", status.HTTP_200_OK),
             content={
                 "code": exc.code,
                 "message": exc.msg,
