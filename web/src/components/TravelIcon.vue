@@ -293,6 +293,28 @@ defineProps<{ name: string; size?: number }>()
       <path d="M14 3.5v5h5M8.5 12.5h7M8.5 16h5" />
     </template>
 
+    <!-- 刷新（管理台） -->
+    <template v-else-if="name === 'refresh'">
+      <path d="M20 5v5h-5" />
+      <path d="M4 19v-5h5" />
+      <path d="M5.6 9.5a7.5 7.5 0 0 1 12.9-2.2L20 10M18.4 14.5a7.5 7.5 0 0 1-12.9 2.2L4 14" />
+    </template>
+
+    <!-- 全屏 / 退出全屏（管理台） -->
+    <template v-else-if="name === 'maximize'">
+      <path d="M8 3.5H4.5A1 1 0 0 0 3.5 4.5V8M16 3.5h3.5a1 1 0 0 1 1 1V8M8 20.5H4.5a1 1 0 0 1-1-1V16M16 20.5h3.5a1 1 0 0 0 1-1V16" />
+    </template>
+
+    <template v-else-if="name === 'minimize'">
+      <path d="M4 9h4a1 1 0 0 0 1-1V4M20 9h-4a1 1 0 0 1-1-1V4M4 15h4a1 1 0 0 1 1 1v4M20 15h-4a1 1 0 0 0-1 1v4" />
+    </template>
+
+    <!-- 成本 / 账单（管理台） -->
+    <template v-else-if="name === 'dollar'">
+      <path d="M12 3v18" />
+      <path d="M16.5 7.5c0-1.8-2-3-4.5-3s-4.5 1.2-4.5 3 2 2.8 4.5 3.3 4.5 1.5 4.5 3.5-2 3.2-4.5 3.2-4.5-1.3-4.5-3.2" />
+    </template>
+
     <!-- 日落 / 启程 -->
     <template v-else>
       <path d="M2.5 18.5h19" />

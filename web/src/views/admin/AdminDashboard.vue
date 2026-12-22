@@ -20,8 +20,21 @@ import BarChart from '@/components/charts/BarChart.vue'
 import TravelIcon from '@/components/TravelIcon.vue'
 import { dayOverDay, formatDayOverDay } from '@/utils/trendCompare'
 import { useUiStore } from '@/stores/ui'
+import { useUserStore } from '@/stores/user'
 
 const ui = useUiStore()
+const user = useUserStore()
+
+const adminName = computed(() => user.userInfo?.username || user.userInfo?.email || '管理员')
+const adminInitial = computed(() => adminName.value.slice(0, 1).toUpperCase())
+const greetingText = computed(() => {
+  const h = new Date().getHours()
+  if (h < 6) return '夜深了'
+  if (h < 11) return '早上好'
+  if (h < 14) return '中午好'
+  if (h < 18) return '下午好'
+  return '晚上好'
+})
 
 const loading = ref(true)
 const summary = ref<DashboardSummary | null>(null)
@@ -59,16 +72,32 @@ const cards = computed(() => {
       value: compact(s.today_tokens),
       sub: `${s.today_calls} 次调用`,
       tone: 'primary',
+      icon: 'spark',
+      badge: 'blue',
       cmp: tokenCmp ? formatDayOverDay(tokenCmp, compact) : null
     },
     {
       label: '今日新增用户',
       value: compact(s.new_users_today),
       sub: `累计 ${s.total_users}`,
+      icon: 'users',
+      badge: 'emerald',
       cmp: userCmp ? formatDayOverDay(userCmp, (n) => String(n)) : null
     },
-    { label: '今日活跃用户', value: compact(s.active_users_today), sub: '当日产生过会话' },
-    { label: '累计会话', value: compact(s.total_conversations), sub: `行程 ${s.total_itineraries}` }
+    {
+      label: '今日活跃用户',
+      value: compact(s.active_users_today),
+      sub: '当日产生过会话',
+      icon: 'activity',
+      badge: 'violet'
+    },
+    {
+      label: '累计会话',
+      value: compact(s.total_conversations),
+      sub: `行程 ${s.total_itineraries}`,
+      icon: 'chat',
+      badge: 'amber'
+    }
   ]
 })
 
@@ -219,16 +248,52 @@ onMounted(load)
     </div>
 
     <template v-else>
-      <!-- 指标卡 -->
+      <!-- Soybean 风格控制台欢迎横幅 -->
+      <section class="card dash-hero">
+        <div class="dash-hero__left">
+          <span class="dash-hero__avatar" aria-hidden="true">{{ adminInitial }}</span>
+          <div class="dash-hero__copy">
+            <h1 class="dash-hero__title">{{ greetingText }}，{{ adminName }}</h1>
+            <p class="dash-hero__sub">
+              <span class="dash-hero__dot" :class="hasHealthIssue ? 'is-warn' : 'is-ok'" aria-hidden="true"></span>
+              <template v-if="hasHealthIssue">
+                检测到 {{ healthIssueCount }} 项系统状态待关注 · 建议前往健康面板或密钥中心检查
+              </template>
+              <template v-else>
+                Voyage AI 系统各项服务运行平稳 · 今日数据已实时同步
+              </template>
+            </p>
+          </div>
+        </div>
+
+        <div class="dash-hero__stats tabular-nums">
+          <RouterLink to="/admin/keys" class="dash-hero__stat dash-hero__stat--link">
+            <span class="dash-hero__stat-label">AI 模型通道</span>
+            <strong class="dash-hero__stat-val">
+              {{ health?.llm_channel_configured ? (health?.llm_model || '在线') : '已暂停/未配' }}
+            </strong>
+          </RouterLink>
+          <div class="dash-hero__stat">
+            <span class="dash-hero__stat-label">今日调用</span>
+            <strong class="dash-hero__stat-val">{{ summary?.today_calls ?? 0 }} 次</strong>
+          </div>
+          <div class="dash-hero__stat">
+            <span class="dash-hero__stat-label">累计行程</span>
+            <strong class="dash-hero__stat-val">{{ summary?.total_itineraries ?? 0 }} 份</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 指标卡（柔光图标徽章 + 较昨日涨跌） -->
       <div class="dash__cards">
         <div v-for="c in cards" :key="c.label" class="statcard" :class="`statcard--${c.tone ?? 'plain'}`">
-          <p class="statcard__label">{{ c.label }}</p>
+          <div class="statcard__top">
+            <p class="statcard__label">{{ c.label }}</p>
+            <span class="glow-badge" :class="`glow-badge--${c.badge}`" aria-hidden="true">
+              <TravelIcon :name="c.icon" :size="18" />
+            </span>
+          </div>
           <p class="statcard__value tabular-nums">{{ c.value }}</p>
-          <!--
-            较昨日涨跌：两个各自带箭头的量（具体数目 + 增减幅）。
-            放在数值下方与 sub 同一行区，因为它是这张卡的补充信息，
-            不该与主数值争夺视线。
-          -->
           <p v-if="c.cmp" class="statcard__cmp">
             <span v-if="c.cmp.amount" class="dash__cmp" :class="`dash__cmp--${c.cmp.tone}`">
               {{ c.cmp.amount }}
@@ -241,7 +306,12 @@ onMounted(load)
           <p class="statcard__sub">{{ c.sub }}</p>
         </div>
         <div class="statcard">
-          <p class="statcard__label">今日成本估算</p>
+          <div class="statcard__top">
+            <p class="statcard__label">今日成本估算</p>
+            <span class="glow-badge glow-badge--rose" aria-hidden="true">
+              <TravelIcon name="dollar" :size="18" />
+            </span>
+          </div>
           <p class="statcard__value statcard__value--sm tabular-nums">{{ costText }}</p>
           <p class="statcard__sub">按模型单价 × 用量估算</p>
         </div>
@@ -433,28 +503,128 @@ onMounted(load)
   100% { background-position: 0 50%; }
 }
 
+.dash-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  background:
+    radial-gradient(420px 180px at 96% 12%, rgba(37, 99, 235, 0.08), transparent 65%),
+    var(--adm-card, var(--panel));
+}
+.dash-hero__left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.dash-hero__avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2563eb, #6366f1);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+}
+.dash-hero__title {
+  font-size: 1.18rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--adm-text, var(--text));
+  line-height: 1.3;
+}
+.dash-hero__sub {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--adm-text3, var(--text3));
+}
+.dash-hero__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dash-hero__dot.is-ok {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+.dash-hero__dot.is-warn {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+.dash-hero__stats {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.dash-hero__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 18px;
+}
+.dash-hero__stat + .dash-hero__stat {
+  border-left: 1px solid var(--adm-border, var(--hairline));
+}
+.dash-hero__stat--link {
+  border-radius: 8px;
+  transition: background-color 0.14s;
+}
+.dash-hero__stat--link:hover {
+  background: var(--adm-subtle, var(--panel2));
+}
+.dash-hero__stat-label {
+  font-size: 0.72rem;
+  color: var(--adm-text3, var(--text3));
+}
+.dash-hero__stat-val {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--adm-text, var(--text));
+  font-family: var(--mono);
+}
+
 .dash__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(192px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
 }
 .statcard {
   background: var(--panel);
   border: 1px solid var(--hairline);
   border-radius: var(--r-m);
-  padding: 18px 20px;
+  padding: 16px 18px;
   box-shadow: var(--shadow-sm);
   transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
 }
 .statcard:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow);
+  border-color: var(--adm-border-strong, var(--border));
 }
 .statcard--primary {
-  border-top: 2.5px solid var(--primary);
+  border-top: 2px solid var(--adm-brand, var(--primary));
 }
-.statcard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin-bottom: 8px; }
+.statcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.statcard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin: 0; }
 .statcard__value {
   font-family: var(--font-display);
   font-size: 1.62rem;

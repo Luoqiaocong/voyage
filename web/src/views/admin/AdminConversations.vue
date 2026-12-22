@@ -15,6 +15,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { getConversationStats, type ConversationStats } from '@/api/admin'
+import TravelIcon from '@/components/TravelIcon.vue'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
@@ -132,22 +133,32 @@ onMounted(() => {
     <!-- 统计卡 -->
     <div class="conv__cards">
       <div class="ccard">
-        <p class="ccard__label">会话总数</p>
-        <p class="ccard__value">{{ stats?.total_conversations ?? '—' }}</p>
+        <div class="ccard__top">
+          <p class="ccard__label">会话总数</p>
+          <span class="glow-badge glow-badge--blue" aria-hidden="true">
+            <TravelIcon name="chat" :size="17" />
+          </span>
+        </div>
+        <p class="ccard__value tabular-nums">{{ stats?.total_conversations ?? '—' }}</p>
       </div>
       <div class="ccard">
-        <p class="ccard__label">消息总数</p>
-        <p class="ccard__value">{{ stats?.total_messages ?? '—' }}</p>
+        <div class="ccard__top">
+          <p class="ccard__label">消息总数</p>
+          <span class="glow-badge glow-badge--emerald" aria-hidden="true">
+            <TravelIcon name="spark" :size="17" />
+          </span>
+        </div>
+        <p class="ccard__value tabular-nums">{{ stats?.total_messages ?? '—' }}</p>
       </div>
       <div class="ccard">
-        <p class="ccard__label">平均每会话消息</p>
-        <!-- 后端已做向下取整（用户要求），此处不再格式化，
-             避免前端再做一次 round 造成两处口径不一致 -->
-        <p class="ccard__value">{{ stats?.avg_messages_per_conversation ?? '—' }}</p>
+        <div class="ccard__top">
+          <p class="ccard__label">平均每会话消息</p>
+          <span class="glow-badge glow-badge--violet" aria-hidden="true">
+            <TravelIcon name="activity" :size="17" />
+          </span>
+        </div>
+        <p class="ccard__value tabular-nums">{{ stats?.avg_messages_per_conversation ?? '—' }}</p>
       </div>
-      <!-- 原先这里还有一张「已生成标题」卡片。
-           该指标只服务于「查看会话标题」，而标题已按隐私要求不再暴露，
-           指标本身也一并从后端移除，故这里删掉这张卡片。 -->
     </div>
 
     <!--
@@ -255,7 +266,8 @@ onMounted(() => {
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
-.ccard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin-bottom: 8px; }
+.ccard__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ccard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin: 0; }
 .ccard__value {
   font-family: var(--font-display);
   font-size: 1.56rem;

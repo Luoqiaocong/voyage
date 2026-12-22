@@ -8,6 +8,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { getMetrics, getMetricsTrend, type MetricsSnapshot, type MetricsTrendPoint } from '@/api/admin'
 import LineChart from '@/components/charts/LineChart.vue'
+import TravelIcon from '@/components/TravelIcon.vue'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
@@ -102,32 +103,43 @@ onMounted(load)
       <!-- 概览 -->
       <div class="metrics__cards">
         <div class="mcard">
-          <p class="mcard__label">工具调用</p>
-          <!--
-            用后端的精确总计 tool.total.calls，而不是前端把明细行加起来。
-            原先的写法有两个问题：
-              · tool.total.calls 曾被解析成一个名叫 total 的「工具」混进明细，
-                相加时把它也算了一次，于是「总计 = 工具之和 + 总计」；
-                数字看着对只是巧合（total 恰好等于工具之和），
-                换一天数据就会虚高
-              · 即便解析修好了，两套求和逻辑并存也容易再次漂移
-          -->
-          <p class="mcard__value">{{ snap.counters?.['tool.total.calls'] ?? 0 }}</p>
+          <div class="mcard__top">
+            <p class="mcard__label">工具调用</p>
+            <span class="glow-badge glow-badge--blue" aria-hidden="true">
+              <TravelIcon name="activity" :size="17" />
+            </span>
+          </div>
+          <p class="mcard__value tabular-nums">{{ snap.counters?.['tool.total.calls'] ?? 0 }}</p>
           <p class="mcard__sub">今日累计 · 含各层子 Agent 与 MCP 工具</p>
         </div>
         <div class="mcard">
-          <p class="mcard__label">缓存命中率</p>
-          <p class="mcard__value">{{ pct(cache?.hit_rate) }}</p>
+          <div class="mcard__top">
+            <p class="mcard__label">缓存命中率</p>
+            <span class="glow-badge glow-badge--emerald" aria-hidden="true">
+              <TravelIcon name="spark" :size="17" />
+            </span>
+          </div>
+          <p class="mcard__value tabular-nums">{{ pct(cache?.hit_rate) }}</p>
           <p class="mcard__sub">{{ cache?.hit ?? 0 }} / {{ cache?.total ?? 0 }} 次</p>
         </div>
         <div class="mcard">
-          <p class="mcard__label">结构校验通过率</p>
-          <p class="mcard__value">{{ pct(ex?.pass_rate) }}</p>
+          <div class="mcard__top">
+            <p class="mcard__label">结构校验通过率</p>
+            <span class="glow-badge glow-badge--violet" aria-hidden="true">
+              <TravelIcon name="shield" :size="17" />
+            </span>
+          </div>
+          <p class="mcard__value tabular-nums">{{ pct(ex?.pass_rate) }}</p>
           <p class="mcard__sub">{{ ex?.ok ?? 0 }} / {{ ex?.total ?? 0 }} 次提取</p>
         </div>
         <div class="mcard">
-          <p class="mcard__label">对话错误率</p>
-          <p class="mcard__value">{{ pct(chat?.error_rate) }}</p>
+          <div class="mcard__top">
+            <p class="mcard__label">对话错误率</p>
+            <span class="glow-badge glow-badge--rose" aria-hidden="true">
+              <TravelIcon name="clock" :size="17" />
+            </span>
+          </div>
+          <p class="mcard__value tabular-nums">{{ pct(chat?.error_rate) }}</p>
           <p class="mcard__sub">{{ chat?.errors ?? 0 }} / {{ chat?.total ?? 0 }} 次对话</p>
         </div>
       </div>
@@ -277,7 +289,8 @@ onMounted(load)
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
-.mcard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin-bottom: 8px; }
+.mcard__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.mcard__label { font-size: 0.78rem; font-weight: 600; color: var(--text3); margin: 0; }
 .mcard__value {
   font-family: var(--font-display);
   font-size: 1.56rem;

@@ -29,15 +29,42 @@ function actionText(action: string): string {
   return AUDIT_ACTION_LABEL[action] ?? action
 }
 
-/** 把 detail 的 JSON 解析成「改前 → 改后」；解析不了就原样返回 */
+/** 把 detail 的 JSON 解析成易读摘要（兼容角色/状态变更与密钥管理审计）；解析不了就原样返回 */
 function detailText(raw: string | null): string {
   if (!raw) return '—'
   try {
     const obj = JSON.parse(raw) as Record<string, unknown>
-    const before = obj.before
-    const after = obj.after
-    if (before === undefined && after === undefined) return raw
-    return `${fmt(before)} → ${fmt(after)}`
+    if (obj.before !== undefined || obj.after !== undefined) {
+      return `${fmt(obj.before)} → ${fmt(obj.after)}`
+    }
+    if (Array.isArray(obj.updated_keys) || Array.isArray(obj.cleared_keys)) {
+      const parts: string[] = []
+      if (Array.isArray(obj.updated_keys) && obj.updated_keys.length) {
+        parts.push(`更新 ${obj.updated_keys.join(', ')}`)
+      }
+      if (Array.isArray(obj.cleared_keys) && obj.cleared_keys.length) {
+        parts.push(`恢复默认 ${obj.cleared_keys.join(', ')}`)
+      }
+      return parts.join('；') || '无变更'
+    }
+    if (obj.paused !== undefined || obj.message_updated !== undefined) {
+      const parts: string[] = []
+      if (obj.paused !== undefined && obj.paused !== null) {
+        parts.push(obj.paused ? '开启没 Token 暂停模式' : '恢复 AI 对话服务')
+      }
+      if (obj.message_updated) parts.push('更新公告文案')
+      return parts.join(' · ') || '—'
+    }
+    if (obj.name || obj.slug) {
+      const parts = [String(obj.name || obj.slug)]
+      if (obj.model) parts.push(String(obj.model))
+      if (Array.isArray(obj.fields) && obj.fields.length) {
+        parts.push(`改动: ${obj.fields.join(', ')}`)
+      }
+      if (obj.activated) parts.push('已激活')
+      return parts.join(' · ')
+    }
+    return raw
   } catch {
     return raw
   }
