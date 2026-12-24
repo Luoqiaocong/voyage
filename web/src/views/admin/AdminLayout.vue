@@ -347,19 +347,22 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- 页面标题头（总览页有专属欢迎横幅，自动省略重复大标题） -->
-      <div v-if="currentNav.to !== '/admin'" class="adm-subhead">
-        <h1 class="adm-subhead__title">{{ currentNav.label }}</h1>
-        <p class="adm-subhead__desc">{{ currentNav.desc }}</p>
-      </div>
+      <!-- 右侧独立滚动区：仅内容画布滚动，左侧导航 / 顶部命令栏 / 多页签栏纹丝不动 -->
+      <div class="adm-scroll">
+        <!-- 页面标题头（总览页有专属欢迎横幅，自动省略重复大标题） -->
+        <div v-if="currentNav.to !== '/admin'" class="adm-subhead">
+          <h1 class="adm-subhead__title">{{ currentNav.label }}</h1>
+          <p class="adm-subhead__desc">{{ currentNav.desc }}</p>
+        </div>
 
-      <main id="main" tabindex="-1" class="adm-canvas" :class="{ 'adm-canvas--dash': currentNav.to === '/admin' }">
-        <RouterView v-slot="{ Component }">
-          <Transition name="adm-fade" mode="out-in">
-            <component :is="Component" :key="`${route.path}:${viewKey}`" />
-          </Transition>
-        </RouterView>
-      </main>
+        <main id="main" tabindex="-1" class="adm-canvas" :class="{ 'adm-canvas--dash': currentNav.to === '/admin' }">
+          <RouterView v-slot="{ Component }">
+            <Transition name="adm-fade" mode="out-in">
+              <component :is="Component" :key="`${route.path}:${viewKey}`" />
+            </Transition>
+          </RouterView>
+        </main>
+      </div>
     </div>
   </div>
 </template>
@@ -381,8 +384,9 @@ onUnmounted(() => {
   --adm-radius: 12px;
   --adm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
 
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 244px minmax(0, 1fr);
   background: var(--adm-bg);
@@ -410,10 +414,8 @@ onUnmounted(() => {
 
 /* ==================== 左侧栏 ==================== */
 .adm-side {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 14px 10px calc(14px + env(safe-area-inset-bottom));
@@ -571,12 +573,14 @@ onUnmounted(() => {
 /* ==================== 右侧主区 ==================== */
 .adm-main {
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 .adm-header {
-  position: sticky;
-  top: 0;
+  flex-shrink: 0;
   z-index: 22;
   height: 54px;
   padding: 0 24px;
@@ -694,8 +698,7 @@ onUnmounted(() => {
 
 /* ==================== Soybean 风格多页签栏 ==================== */
 .adm-tabsbar {
-  position: sticky;
-  top: 54px;
+  flex-shrink: 0;
   z-index: 19;
   display: flex;
   align-items: center;
@@ -781,7 +784,16 @@ onUnmounted(() => {
 }
 .adm-tabsbar__clear:hover { background: var(--adm-card); color: var(--adm-text); }
 
-/* ==================== 页面子头与画布 ==================== */
+/* ==================== 页面子头与独立滚动画布 ==================== */
+.adm-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+}
 .adm-subhead {
   padding: 20px 24px 4px;
   max-width: 1380px;
@@ -833,6 +845,8 @@ onUnmounted(() => {
     left: 0;
     top: 0;
     bottom: 0;
+    height: 100vh;
+    height: 100dvh;
     width: 248px;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
