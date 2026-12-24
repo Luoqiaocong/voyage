@@ -8,6 +8,7 @@ import http, { downloadFile } from './http'
 
 // ==================== 看板 ====================
 export interface CostEstimate {
+  estimated_cny?: number
   estimated_usd: number
   currency: string
   unpriced_models: string[]

@@ -59,19 +59,23 @@ class VoyageConfig(BaseSettings):
     DEEPSEEK_LLM_MODEL_FLASH: str = "deepseek-flash"
     DEEPSEEK_LLM_MODEL_PRO: str = "deepseek-v4-pro"
 
-    # ---------- 管理端：模型单价（每百万 token，美元）----------
-    # 用于看板成本估算。默认值取 OpenCode Go 的 DeepSeek V4.1 Flash 非高峰价；
-    # 高峰时段（UTC 周一至周五 01:00-04:00 与 06:00-10:00）单价翻倍，
-    # 故估算值偏保守（偏低）。未配置单价的模型按 0 计并在结果中标注。
-    MODEL_PRICING: dict[str, dict[str, float]] = {
-        "deepseek-v4.1-flash": {"input": 0.15, "output": 0.60},
+    # ---------- 管理端：模型单价（每百万 token）----------
+    # 看板成本估算统一按人民币（CNY）输出。
+    # 任意包含 "deepseek"（不区分大小写）的模型未命中精确单价表时，
+    # 自动按 DeepSeek Flash 官方标准（高峰）价兜底：输入 2 元 / 百万，输出 8 元 / 百万
+    # （空闲时段半价 ¥1/¥4，缓存命中更低；按标准价估算偏保守不低估）。
+    DEEPSEEK_DEFAULT_PRICING_CNY: dict[str, float] = {
+        "input": 2.0,
+        "output": 8.0,
     }
 
-    # 以人民币报价的模型单价（每百万 token），留空供按需扩展；
-    # 看板统一以美元展示，读取时按 CNY_PER_USD 折算。
+    # 以人民币报价的精确模型单价（每百万 token，优先级高于美元表与兜底价）
     MODEL_PRICING_CNY: dict[str, dict[str, float]] = {}
-    # 人民币兑美元汇率：仅用于把 MODEL_PRICING_CNY 折算成看板使用的美元。
-    # 汇率会波动，按需调整；填 0 会被当作 1 处理以免除零。
+
+    # 以美元报价的模型单价（每百万 token，估算时按 CNY_PER_USD 折算为人民币）
+    MODEL_PRICING: dict[str, dict[str, float]] = {}
+
+    # 人民币兑美元汇率：用于将 MODEL_PRICING 折算为人民币，以及保留 estimated_usd 兼容字段。
     CNY_PER_USD: float = 7.2
 
     # ---------- 管理端：用量落库与看板 ----------

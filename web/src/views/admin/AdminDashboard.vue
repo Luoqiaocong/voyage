@@ -105,6 +105,10 @@ const costText = computed(() => {
   const c = summary.value?.today_cost
   if (!c) return '—'
   const unpriced = c.unpriced_models.length ? `（${c.unpriced_models.length} 个模型未配单价）` : ''
+  if (c.currency === 'CNY' || c.estimated_cny !== undefined) {
+    const val = c.estimated_cny ?? c.estimated_usd
+    return `¥${val.toFixed(4)}${unpriced}`
+  }
   return `$${c.estimated_usd.toFixed(4)}${unpriced}`
 })
 
@@ -313,7 +317,7 @@ onMounted(load)
             </span>
           </div>
           <p class="statcard__value statcard__value--sm tabular-nums">{{ costText }}</p>
-          <p class="statcard__sub">按模型单价 × 用量估算</p>
+          <p class="statcard__sub">按 DeepSeek Flash 官方高峰价估算（¥2/¥8 每百万）</p>
         </div>
       </div>
 

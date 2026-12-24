@@ -178,42 +178,59 @@ async def get_platform_counters(session: AsyncSession) -> dict[str, int]:
     }
 
 
+def estimate_cost_cny(
+    breakdown: list[dict[str, Any]], pricing: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """按模型单价估算费用（人民币 CNY），单价单位为「每百万 token」。
+
+    优先级：
+    1. 精确命中 MODEL_PRICING_CNY（人民币/百万 token）；
+    2. 精确命中 MODEL_PRICING（美元/百万 token，按 CNY_PER_USD 折算人民币）；
+    3. 模型名包含 "deepseek"（不区分大小写）时，统一按 DeepSeek Flash 官方标准价
+       （输入 ¥2 / 百万，输出 ¥8 / 百万）兜底计费；
+    4. 其余未配置单价的模型按 0 计并列入 unpriced_models。
+    """
+    rate = config.CNY_PER_USD or 7.2
+    if pricing is not None:
+        cny_table = pricing
+    else:
+        cny_table = {
+            k: {"input": float(v.get("input", 0)), "output": float(v.get("output", 0))}
+            for k, v in config.MODEL_PRICING_CNY.items()
+        }
+        for model, price in config.MODEL_PRICING.items():
+            cny_table.setdefault(
+                model,
+                {
+                    "input": float(price.get("input", 0)) * rate,
+                    "output": float(price.get("output", 0)) * rate,
+                },
+            )
+
+    deepseek_fallback = config.DEEPSEEK_DEFAULT_PRICING_CNY
+    total_cny = 0.0
+    unpriced: list[str] = []
+    for item in breakdown:
+        model_name = str(item.get("model") or "")
+        price = cny_table.get(model_name)
+        if not price and "deepseek" in model_name.lower():
+            price = deepseek_fallback
+        if not price:
+            unpriced.append(model_name)
+            continue
+        total_cny += item["input_tokens"] / 1_000_000 * float(price.get("input", 0))
+        total_cny += item["output_tokens"] / 1_000_000 * float(price.get("output", 0))
+
+    return {
+        "estimated_cny": round(total_cny, 6),
+        "estimated_usd": round(total_cny / rate, 6),
+        "currency": "CNY",
+        "unpriced_models": unpriced,
+    }
+
+
 def estimate_cost_usd(
     breakdown: list[dict[str, Any]], pricing: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    """按模型单价估算费用（美元），单价单位为「每百万 token」。
-
-    单价可能以不同币种报价：MODEL_PRICING 为美元，MODEL_PRICING_CNY 为人民币，
-    人民币单价按 CNY_PER_USD 折算成美元后合并，避免两种币种直接相加。
-    未配置单价的模型按 0 计并单独列出——避免看板显示一个"看起来完整"
-    但实为漏算的金额。
-    """
-    if pricing is not None:
-        table = pricing
-    else:
-        table = dict(config.MODEL_PRICING)
-        # 汇率填 0 时按 1 处理，避免除零把整个看板算成 inf。
-        rate = config.CNY_PER_USD or 1.0
-        for model, price in config.MODEL_PRICING_CNY.items():
-            # 同名的美元报价优先（setdefault），人民币表只做补充。
-            table.setdefault(
-                model,
-                {
-                    "input": float(price.get("input", 0)) / rate,
-                    "output": float(price.get("output", 0)) / rate,
-                },
-            )
-    total = 0.0
-    unpriced: list[str] = []
-    for item in breakdown:
-        price = table.get(item["model"])
-        if not price:
-            unpriced.append(item["model"])
-            continue
-        total += item["input_tokens"] / 1_000_000 * float(price.get("input", 0))
-        total += item["output_tokens"] / 1_000_000 * float(price.get("output", 0))
-    return {
-        "estimated_usd": round(total, 6),
-        "currency": "USD",
-        "unpriced_models": unpriced,
-    }
+    """兼容旧调用名，统一委托给 estimate_cost_cny（返回 CNY 主金额与 USD 兼容字段）。"""
+    return estimate_cost_cny(breakdown, pricing=pricing)

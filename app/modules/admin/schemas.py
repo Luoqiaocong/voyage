@@ -78,10 +78,11 @@ class ModelUsageItem(BaseModel):
 
 
 class CostEstimate(BaseModel):
-    """成本估算结果。"""
+    """成本估算结果（默认按人民币 CNY 计价）。"""
 
-    estimated_usd: Annotated[float, Field(description="估算费用（美元）")]
-    currency: Annotated[str, Field(description="币种")] = "USD"
+    estimated_cny: Annotated[float, Field(description="估算费用（人民币）")] = 0.0
+    estimated_usd: Annotated[float, Field(description="估算费用折合美元（兼容字段）")] = 0.0
+    currency: Annotated[str, Field(description="币种")] = "CNY"
     unpriced_models: Annotated[list[str], Field(description="未配置单价、未计入金额的模型")] = []
 
 
